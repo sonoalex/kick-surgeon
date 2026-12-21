@@ -279,6 +279,29 @@ impl FxSettings {
         }
         latency.round() as usize
     }
+
+    /// The most [`latency_samples`](Self::latency_samples) can be at `sample_rate`: Drive and
+    /// Clipper at 8x and the Limiter's longest look-ahead. The plugin reports this to the host
+    /// and pads the output up to it, so the reported latency never changes.
+    pub fn max_latency_samples(sample_rate: f32) -> usize {
+        let mut s = FxSettings {
+            on: true,
+            ..Default::default()
+        };
+        for m in [Module::Drive, Module::Clipper, Module::Limiter] {
+            s.set_module_on(m, true);
+            if !s.order.contains(&Some(m)) {
+                if let Some(free) = s.order.iter_mut().find(|p| p.is_none()) {
+                    *free = Some(m);
+                }
+            }
+        }
+        s.drive.mix = 1.0;
+        s.drive.oversample = 8;
+        s.clip.oversample = 8;
+        s.limit.lookahead_s = LIMIT_MAX_LOOKAHEAD_S;
+        s.latency_samples(sample_rate)
+    }
 }
 
 // ---------------------------------------------------------------- building blocks
@@ -1536,6 +1559,28 @@ mod tests {
         // The peak of a 100 Hz sine stays where it was (within the half-sample rounding).
         let at = |v: &[f32]| (0..480).max_by(|&i, &j| v[i].total_cmp(&v[j])).unwrap();
         assert!(at(&y.left).abs_diff(at(&x.left)) <= 1);
+    }
+
+    #[test]
+    fn max_latency_bounds_every_setting() {
+        for sr in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
+            let max = FxSettings::max_latency_samples(sr);
+            assert_eq!(
+                max,
+                (LIMIT_MAX_LOOKAHEAD_S * sr).round() as usize + 107,
+                "{sr}"
+            );
+            let mut s = FxSettings::default();
+            for m in [Module::Drive, Module::Clipper, Module::Limiter] {
+                s.set_module_on(m, true);
+            }
+            for os in [1, 2, 4, 8] {
+                for la in [0.0, 0.001, LIMIT_MAX_LOOKAHEAD_S] {
+                    (s.drive.oversample, s.clip.oversample, s.limit.lookahead_s) = (os, os, la);
+                    assert!(s.latency_samples(sr) <= max);
+                }
+            }
+        }
     }
 
     #[test]

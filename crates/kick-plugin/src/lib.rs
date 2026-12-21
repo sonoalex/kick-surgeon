@@ -9,7 +9,7 @@
 // Triggered inside nih-plug's `nih_export_vst3!` expansion (vst3-com vtables), not our code.
 #![allow(semicolon_in_expressions_from_non_local_macros)]
 
-use kick_core::{key_follow_rate, FxChain, KickVoice, SampleRef};
+use kick_core::{key_follow_rate, FxChain, FxSettings, KickVoice, SampleRef};
 use nih_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -20,6 +20,7 @@ mod dragout;
 mod editor;
 mod export;
 mod fx_params;
+mod latency;
 mod library;
 mod params;
 mod presets;
@@ -41,6 +42,8 @@ pub struct Kickforge {
     shared: Arc<Shared>,
     voice: KickVoice,
     fx: FxChain,
+    /// Pads the FX chain's latency up to the constant one reported to the host.
+    pad: latency::LatencyPad,
     /// Samples the FX chain has run since the voice went quiet (for its tail).
     fx_quiet: usize,
     /// Reading end of the render thread's triple buffer. `None` until initialised.
@@ -167,6 +170,7 @@ impl Default for Kickforge {
             shared: Arc::new(Shared::default()),
             voice: KickVoice::new(44_100.0),
             fx: FxChain::new(44_100.0),
+            pad: latency::LatencyPad::new(0),
             fx_quiet: usize::MAX,
             kick: None,
             render_thread: None,
@@ -242,7 +246,7 @@ impl Plugin for Kickforge {
         &mut self,
         _audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
-        _context: &mut impl InitContext<Self>,
+        context: &mut impl InitContext<Self>,
     ) -> bool {
         let sample_rate = buffer_config.sample_rate;
 
@@ -269,6 +273,9 @@ impl Plugin for Kickforge {
         // Fixed-size state only: no allocation after this.
         self.fx = FxChain::new(sample_rate);
         self.fx.configure(&self.params.fx.settings());
+        self.pad = latency::LatencyPad::new(FxSettings::max_latency_samples(sample_rate));
+        self.pad.configure(&self.params.fx.settings(), sample_rate);
+        context.set_latency_samples(self.pad.total() as u32);
         // Meter falls 20 dB in about 300 ms.
         self.meter_decay = 0.1f32.powf(1.0 / (0.3 * sample_rate));
         true
@@ -277,6 +284,7 @@ impl Plugin for Kickforge {
     fn reset(&mut self) {
         self.voice.reset();
         self.fx.reset();
+        self.pad.reset();
         self.fx_quiet = usize::MAX;
         self.loop_countdown = 0;
         self.shared.set_peak(0.0);
@@ -294,6 +302,7 @@ impl Plugin for Kickforge {
         let fx = self.params.fx.settings();
         if fx != *self.fx.settings() {
             self.fx.configure(&fx);
+            self.pad.configure(&fx, self.sample_rate);
         }
         // How long the chain keeps running after the voice ends (filter and Glue tails).
         let fx_tail = (FX_TAIL_SECONDS * self.sample_rate) as usize;
@@ -358,6 +367,7 @@ impl Plugin for Kickforge {
             } else {
                 (left, right)
             };
+            let (left, right) = self.pad.process(left, right);
             let (pl, pr) = self.preview.next(preview_step);
             let (left, right) = (
                 (left + pl * PREVIEW_GAIN) * gain,
