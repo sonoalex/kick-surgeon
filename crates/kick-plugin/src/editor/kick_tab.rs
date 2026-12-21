@@ -59,13 +59,9 @@ fn bank_signature(params: &Arc<KickforgeParams>) -> u64 {
 
 fn sample_name(params: &KickforgeParams, slot: usize) -> Option<(String, String)> {
     let bank = params.samples.read().unwrap_or_else(|e| e.into_inner());
-    bank.slots[slot].as_ref().map(|s| {
-        let stem = std::path::Path::new(&s.name)
-            .file_stem()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| s.name.clone());
-        (stem, s.name.clone())
-    })
+    bank.slots[slot]
+        .as_ref()
+        .map(|s| (sample_stem(&s.name), s.name.clone()))
 }
 
 fn used_slots(params: &KickforgeParams) -> Vec<usize> {
@@ -134,7 +130,7 @@ fn decode(path: &std::path::Path) -> Result<SampleRef, String> {
 
 /// Waits for a future on the current thread (the dialog's completion wakes it).
 #[cfg(target_os = "macos")]
-fn block_on<F: std::future::Future>(future: F) -> F::Output {
+pub(super) fn block_on<F: std::future::Future>(future: F) -> F::Output {
     use std::sync::Arc;
     use std::task::{Context, Poll, Wake, Waker};
     struct Unpark(std::thread::Thread);
@@ -196,6 +192,42 @@ pub fn loaded(
     } else {
         String::new()
     };
+}
+
+/// New audio for a slot (the dice), keeping its settings; the length follows the sample.
+pub fn replaced(
+    cx: &mut EventContext,
+    data: &mut UiData,
+    slot: usize,
+    result: &Result<SampleRef, String>,
+) {
+    let sample = match result {
+        Ok(s) => s.clone(),
+        Err(e) => {
+            data.message = e.clone();
+            return;
+        }
+    };
+    let params = data.params.clone();
+    let length_ms = (sample.seconds() * 1000.0).min(3000.0);
+    let name = sample_stem(&sample.name);
+    params
+        .samples
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .slots[slot] = Some(sample);
+    let len = &params.slots[slot].length_ms;
+    cx.emit(ParamEvent::BeginSetParameter(len).upcast());
+    cx.emit(ParamEvent::SetParameter(len, length_ms).upcast());
+    cx.emit(ParamEvent::EndSetParameter(len).upcast());
+    data.message = format!("Slot {:02}: {name}", slot + 1);
+}
+
+fn sample_stem(name: &str) -> String {
+    std::path::Path::new(name)
+        .file_stem()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| name.to_string())
 }
 
 pub fn remove(cx: &mut EventContext, data: &mut UiData, slot: usize) {
@@ -290,7 +322,14 @@ pub fn kick_page(cx: &mut Context, params: Arc<KickforgeParams>) {
         let p = params.clone();
         HStack::new(cx, move |cx| {
             stack_panel(cx, p.clone());
-            inspector(cx, p.clone());
+            let p = p.clone();
+            Binding::new(cx, UiData::show_library, move |cx, show| {
+                if show.get(cx) {
+                    super::library_ui::library_panel(cx);
+                } else {
+                    inspector(cx, p.clone());
+                }
+            });
         })
         .height(Pixels(516.0))
         .col_between(Pixels(16.0));
@@ -315,9 +354,15 @@ fn stack_panel(cx: &mut Context, params: Arc<KickforgeParams>) {
                 .width(Stretch(1.0));
             Label::new(cx, "Library")
                 .class("chip")
-                .class("unavailable")
+                .class("button")
+                .toggle_class("on", UiData::show_library)
+                .cursor(CursorIcon::Hand)
+                .on_press(|cx| cx.emit(UiEvent::ToggleLibrary))
                 .tooltip(|cx| {
-                    Label::new(cx, "Sample library: coming in M5");
+                    Label::new(
+                        cx,
+                        "Factory and your own samples: preview, then drag onto a slot",
+                    );
                 });
             Label::new(
                 cx,
@@ -493,6 +538,7 @@ fn sample_row(cx: &mut Context, params: Arc<KickforgeParams>, slot: usize, compa
                     .class("slot-dot")
                     .background_color(theme::css(color));
                 Label::new(cx, &name).class("row-name").width(Stretch(1.0));
+                dice_button(cx, slot);
                 if compact {
                     row_buttons(
                         cx,
@@ -533,7 +579,36 @@ fn sample_row(cx: &mut Context, params: Arc<KickforgeParams>, slot: usize, compa
         "selected",
         UiData::selected.map(move |s| *s == Selected::Slot(slot)),
     )
-    .on_press(move |cx| cx.emit(UiEvent::Select(Selected::Slot(slot))));
+    .on_press(move |cx| cx.emit(UiEvent::Select(Selected::Slot(slot))))
+    .library_drop(slot);
+}
+
+/// Random sample from the same library category, keeping the slot's settings.
+fn dice_button(cx: &mut Context, slot: usize) {
+    Label::new(cx, "RND")
+        .class("ms")
+        .class("dice")
+        .cursor(CursorIcon::Hand)
+        .on_press(move |cx| cx.emit(UiEvent::Dice(slot)))
+        .tooltip(|cx| {
+            Label::new(cx, "Random sample from the same library category");
+        });
+}
+
+/// Rows take a library item dropped on them.
+trait LibraryDrop {
+    fn library_drop(self, slot: usize) -> Self;
+}
+
+impl<V: View> LibraryDrop for Handle<'_, V> {
+    fn library_drop(self, slot: usize) -> Self {
+        self.toggle_class("drop-target", UiData::lib_drag.map(|d| d.is_some()))
+            .on_mouse_up(move |cx, button| {
+                if button == MouseButton::Left {
+                    cx.emit(UiEvent::LibDrop(slot));
+                }
+            })
+    }
 }
 
 fn empty_row(cx: &mut Context, slot: usize) {
@@ -557,7 +632,8 @@ fn empty_row(cx: &mut Context, slot: usize) {
             .on_press(move |cx| cx.emit(UiEvent::Load(Some(slot))));
     })
     .class("row")
-    .class("compact");
+    .class("compact")
+    .library_drop(slot);
 }
 
 /// M, S, L (lock) and KEY buttons of a row.

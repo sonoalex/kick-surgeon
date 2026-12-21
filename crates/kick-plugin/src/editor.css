@@ -829,3 +829,85 @@ param-slider.fade-slider label {
 .root .preset-tile.filler:hover {
     background-color: transparent;
 }
+
+/* ---------- sample library (Kick tab) */
+
+.root .ms.dice {
+    width: 32px;
+}
+
+/* A library item dragged over a slot: the row under the mouse is outlined. */
+.row.drop-target:hover {
+    border-color: #ededed;
+}
+
+.root .lib-search {
+    height: 34px;
+    border-radius: 17px;
+    border-width: 1px;
+    border-color: #303035;
+    background-color: #141416;
+    color: #ededed;
+    font-size: 13;
+    child-left: 14px;
+    child-right: 14px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.root .lib-chip {
+    width: auto;
+    font-size: 11;
+}
+
+.root .lib-item {
+    height: 44px;
+    border-radius: 10px;
+    child-left: 6px;
+    child-right: 6px;
+    child-top: 1s;
+    child-bottom: 1s;
+    col-between: 8px;
+}
+
+.root .lib-item:hover {
+    background-color: #1f1f23;
+}
+
+.root .lib-item.dragging {
+    background-color: #28282c;
+    opacity: 0.6;
+}
+
+.root .lib-item .lib-name {
+    font-size: 13;
+    width: 1s;
+}
+
+.root .lib-item > vstack {
+    width: 1s;
+}
+
+.root .mini-button.play.on {
+    background-color: #2ee78d;
+    color: #141416;
+}
+
+.root .mini-button.fav {
+    color: #f9c433;
+}
+
+.root .library .folder {
+    color: #6c6c72;
+}
+
+.root .mini-button.delete {
+    width: auto;
+    child-left: 6px;
+    child-right: 6px;
+}
+
+.root .mini-button.delete.confirm {
+    background-color: #ff456d;
+    color: #ffffff;
+}

@@ -2,11 +2,12 @@
 
 Open-source techno kick builder, written in Rust. Builds as **VST3** and **CLAP**.
 
-> Status: **M5** in progress (presets done; sample library next). Synth layers (Click, Body, Rumble, To Kick), up to 12 sample layers
+> Status: **M5** (presets and sample library). Synth layers (Click, Body, Rumble, To Kick), up to 12 sample layers
 > on a timeline, and an effect chain on the summed kick (Drive, EQ, Transient, Filter, Glue,
 > Clipper, Limiter). The stereo kick is rendered on a background thread and played back on each MIDI
 > note through the chain, so what you hear is exactly what you export. 32 factory presets,
-> user presets, A/B and Randomise. The sample library and drag-out come next. See [PLAN.md](PLAN.md).
+> user presets, A/B and Randomise, and a sample library with 39 factory samples. Drag-out
+> to the DAW comes next. See [PLAN.md](PLAN.md).
 
 ## Build
 
@@ -105,6 +106,24 @@ layers, so loading one empties the slots.
 
 Loading a preset, A/B and Randomise each restore the whole state at once, so the host sees
 one change (its undo and automation follow).
+
+## Sample library
+
+**Library** in the Kick tab opens the panel in place of the inspector:
+
+- **Factory**: 39 one-shots in five categories (Kicks, Clicks & Tops, Bodies & Subs,
+  Rumbles, Noise & Texture). They are not files: each is a recipe for Kickforge's own synth,
+  rendered when you preview or load it, so they are original (same licence as the code).
+- **My samples**: WAV, FLAC and MP3 files in `~/Library/Application Support/Kickforge/Samples`
+  (macOS; next to the presets folder elsewhere), plus folders added with **Add folder…**.
+  A file's category is the subfolder it is in. **Rescan** after adding files.
+- **★**: favourites (☆ on an item). Favourites and added folders are kept in `library.json`
+  in the same Kickforge folder.
+
+Search matches names and categories. **▶** previews an item (once, without the FX chain;
+click again to stop). Drag an item onto a slot row to load it there (replacing what it
+held), or **+** loads it into the next free slot. **RND** on a slot row loads another sample
+from the same library category and keeps the slot's settings.
 
 ## Listen without a DAW (render to WAV)
 

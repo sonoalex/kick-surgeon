@@ -117,6 +117,28 @@ pub fn save(data: &mut UiData) {
     }
 }
 
+/// Deletes a user preset's file. The first click asks, the second deletes.
+pub fn delete(data: &mut UiData, index: usize) {
+    if data.confirm_delete != Some(index) {
+        data.confirm_delete = Some(index);
+        return;
+    }
+    data.confirm_delete = None;
+    let Some(path) = data.presets.get(index).and_then(|p| p.path.clone()) else {
+        return;
+    };
+    if let Err(e) = std::fs::remove_file(&path) {
+        data.preset_category = format!("COULD NOT DELETE: {e}").to_uppercase();
+        return;
+    }
+    if data.preset == Some(index) {
+        // The sound stays; it just is not that preset any more.
+        data.preset = None;
+        data.preset_category = "DELETED · SAVE TO KEEP".into();
+    }
+    reload(data);
+}
+
 /// Re-reads the user folder.
 pub fn reload(data: &mut UiData) {
     let current = data.preset.and_then(|i| data.presets.get(i)).cloned();
@@ -127,6 +149,7 @@ pub fn reload(data: &mut UiData) {
             .position(|p| p.name == c.name && p.category == c.category)
     });
     data.presets_version += 1;
+    data.confirm_delete = None;
 }
 
 // ---------------------------------------------------------------- header
@@ -285,6 +308,24 @@ pub fn browser_page(cx: &mut Context) {
     .row_between(Pixels(14.0));
 }
 
+fn delete_button(cx: &mut Context, index: usize) {
+    Label::new(
+        cx,
+        UiData::confirm_delete.map(move |c| if *c == Some(index) { "Delete?" } else { "×" }),
+    )
+    .class("mini-button")
+    .class("delete")
+    .toggle_class(
+        "confirm",
+        UiData::confirm_delete.map(move |c| *c == Some(index)),
+    )
+    .cursor(CursorIcon::Hand)
+    .on_press(move |cx| cx.emit(UiEvent::PresetDelete(index)))
+    .tooltip(|cx| {
+        Label::new(cx, "Delete this user preset (click twice)");
+    });
+}
+
 fn categories(cx: &mut Context, all: &[Preset]) {
     VStack::new(cx, |cx| {
         let mut entries: Vec<(Option<String>, String, usize)> =
@@ -316,11 +357,11 @@ fn categories(cx: &mut Context, all: &[Preset]) {
 }
 
 fn grid(cx: &mut Context, all: &[Preset], category: Option<String>) {
-    let shown: Vec<(usize, String, String)> = all
+    let shown: Vec<(usize, String, String, bool)> = all
         .iter()
         .enumerate()
         .filter(|(_, p)| category.as_ref().is_none_or(|c| p.category == *c))
-        .map(|(i, p)| (i, p.name.clone(), p.category.clone()))
+        .map(|(i, p)| (i, p.name.clone(), p.category.clone(), p.path.is_some()))
         .collect();
     ScrollView::new(cx, 0.0, 0.0, false, true, move |cx| {
         VStack::new(cx, |cx| {
@@ -330,9 +371,15 @@ fn grid(cx: &mut Context, all: &[Preset], category: Option<String>) {
             }
             for row in shown.chunks(COLUMNS) {
                 HStack::new(cx, |cx| {
-                    for (index, name, category) in row.iter().cloned() {
+                    for (index, name, category, user) in row.iter().cloned() {
                         VStack::new(cx, |cx| {
-                            Label::new(cx, &name).class("strong");
+                            HStack::new(cx, |cx| {
+                                Label::new(cx, &name).class("strong").width(Stretch(1.0));
+                                if user {
+                                    delete_button(cx, index);
+                                }
+                            })
+                            .height(Auto);
                             Label::new(cx, &category.to_uppercase()).class("meta");
                         })
                         .class("preset-tile")

@@ -1,8 +1,8 @@
 //! Kickforge editor (vizia), following the dark UI mockup: header, three tabs
 //! (Kick · Synth · FX), kick display, layer mix and one panel per synth layer.
 //!
-//! The Kick, Synth and FX tabs and the presets are live. The sample library (M5) and drag-out
-//! (M6) are drawn dimmed with the milestone that brings them.
+//! The Kick, Synth and FX tabs, presets and the sample library are live. Drag-out (M6) is
+//! drawn dimmed with the milestone that brings it.
 
 use nih_plug::prelude::{util, BoolParam, Editor, Enum, EnumParam, FloatParam, GuiContext, Param};
 use nih_plug_vizia::vizia::prelude::*;
@@ -12,11 +12,14 @@ use nih_plug_vizia::{assets, create_vizia_editor, ViziaState, ViziaTheming};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
+use crate::library::{self, Item};
 use crate::params::LayerSwitches;
 use crate::presets::{self, Preset};
 use crate::widgets::theme::{self, Rgb};
 use crate::widgets::{waveform, Fader, Knob, Logo, Meter, Waveform};
 use crate::{KickforgeParams, Shared, LOOP_BPM};
+use library_ui::LibSource;
+use std::path::PathBuf;
 
 const WIDTH: u32 = 1200;
 const HEIGHT: u32 = 800;
@@ -47,6 +50,7 @@ impl Tab {
 
 mod fx_tab;
 mod kick_tab;
+mod library_ui;
 mod preset_ui;
 use kick_tab::Selected;
 
@@ -90,6 +94,24 @@ struct UiData {
     /// The header shows the name field of Save.
     saving: bool,
     save_name: String,
+    /// The user preset whose delete button was clicked once.
+    confirm_delete: Option<usize>,
+
+    /// Kick tab: the library panel shows in place of the inspector.
+    show_library: bool,
+    library: Arc<Vec<Item>>,
+    lib_settings: library::Settings,
+    /// Bumped when `library` or the favourites change.
+    lib_version: u32,
+    /// Bumped when anything the list shows changes (items, source, category, search).
+    lib_view: u32,
+    lib_source: LibSource,
+    lib_category: Option<String>,
+    lib_search: String,
+    /// The library item being dragged onto a slot.
+    lib_drag: Option<usize>,
+    /// The library item being previewed.
+    previewing: Option<usize>,
 }
 
 enum UiEvent {
@@ -120,6 +142,7 @@ enum UiEvent {
     PresetStep(i32),
     PresetLoad(usize),
     PresetRescan,
+    PresetDelete(usize),
     ToggleBrowser,
     BrowseCategory(Option<String>),
     AbSelect(usize),
@@ -128,6 +151,26 @@ enum UiEvent {
     SaveEdit(String),
     SaveConfirm,
     SaveCancel,
+    ToggleLibrary,
+    LibSource(LibSource),
+    LibCategory(Option<String>),
+    LibSearch(String),
+    LibPreview(usize),
+    LibPreviewReady(usize, Result<kick_core::SampleRef, String>),
+    LibFavourite(usize),
+    /// Load the item into the next free slot.
+    LibLoad(usize),
+    LibDragStart(usize),
+    /// The mouse came up over this slot while dragging a library item.
+    LibDrop(usize),
+    LibDragEnd,
+    LibAddFolder,
+    LibFolderPicked(PathBuf),
+    LibRescan,
+    /// A random sample from the slot's library category.
+    Dice(usize),
+    /// New audio for a slot, keeping its settings (the dice).
+    Replaced(usize, Result<kick_core::SampleRef, String>),
 }
 
 impl Model for UiData {
@@ -160,6 +203,7 @@ impl Model for UiData {
             UiEvent::PresetStep(dir) => preset_ui::step(self, *dir),
             UiEvent::PresetLoad(i) => preset_ui::load(self, *i),
             UiEvent::PresetRescan => preset_ui::reload(self),
+            UiEvent::PresetDelete(i) => preset_ui::delete(self, *i),
             UiEvent::ToggleBrowser => {
                 self.browsing = !self.browsing;
                 if self.browsing {
@@ -178,12 +222,63 @@ impl Model for UiData {
                     self.preset_category = self.presets[i].category.clone();
                 }
             }
+            UiEvent::ToggleLibrary => {
+                self.show_library = !self.show_library;
+                if self.show_library {
+                    library_ui::reload(self);
+                } else {
+                    self.previewing = None;
+                    self.shared.set_preview(None);
+                }
+            }
+            UiEvent::LibSource(s) => {
+                self.lib_source = *s;
+                self.lib_category = None;
+            }
+            UiEvent::LibCategory(c) => self.lib_category = c.clone(),
+            UiEvent::LibSearch(text) => self.lib_search = text.clone(),
+            UiEvent::LibPreview(i) => library_ui::preview(cx, self, *i),
+            UiEvent::LibPreviewReady(i, r) => library_ui::preview_ready(self, *i, r),
+            UiEvent::LibFavourite(i) => library_ui::toggle_favourite(self, *i),
+            UiEvent::LibLoad(i) => library_ui::load_into(cx, self, *i, None),
+            UiEvent::LibDragStart(i) => self.lib_drag = Some(*i),
+            UiEvent::LibDrop(slot) => {
+                if let Some(i) = self.lib_drag.take() {
+                    library_ui::load_into(cx, self, i, Some(*slot));
+                }
+            }
+            UiEvent::LibDragEnd => self.lib_drag = None,
+            UiEvent::LibAddFolder => library_ui::add_folder(cx),
+            UiEvent::LibFolderPicked(dir) => library_ui::folder_picked(self, dir),
+            UiEvent::LibRescan => library_ui::reload(self),
+            UiEvent::Dice(slot) => library_ui::dice(cx, self, *slot),
+            UiEvent::Replaced(slot, r) => kick_tab::replaced(cx, self, *slot, r),
+        });
+        // Anything the library list shows may have changed.
+        event.map(|e: &UiEvent, _| {
+            if matches!(
+                e,
+                UiEvent::ToggleLibrary
+                    | UiEvent::LibSource(_)
+                    | UiEvent::LibCategory(_)
+                    | UiEvent::LibSearch(_)
+                    | UiEvent::LibFavourite(_)
+                    | UiEvent::LibFolderPicked(_)
+                    | UiEvent::LibRescan
+            ) {
+                self.lib_view += 1;
+            }
         });
         // A drop target emits `FxDrop` as the mouse-up passes it; this ends the drag after
         // that (events are handled in order), wherever the mouse came up.
         event.map(|e: &WindowEvent, _| {
-            if matches!(e, WindowEvent::MouseUp(MouseButton::Left)) && self.fx_drag.is_some() {
-                cx.emit(UiEvent::FxDragEnd);
+            if matches!(e, WindowEvent::MouseUp(MouseButton::Left)) {
+                if self.fx_drag.is_some() {
+                    cx.emit(UiEvent::FxDragEnd);
+                }
+                if self.lib_drag.is_some() {
+                    cx.emit(UiEvent::LibDragEnd);
+                }
             }
         });
     }
@@ -227,6 +322,18 @@ pub(crate) fn create(
             browse_category: None,
             saving: false,
             save_name: String::new(),
+            confirm_delete: None,
+
+            show_library: false,
+            library: library::factory_items().into(),
+            lib_settings: library::Settings::default(),
+            lib_version: 0,
+            lib_view: 0,
+            lib_source: LibSource::Factory,
+            lib_category: None,
+            lib_search: String::new(),
+            lib_drag: None,
+            previewing: None,
         }
         .build(cx);
 

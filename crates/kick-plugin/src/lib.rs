@@ -9,15 +9,16 @@
 // Triggered inside nih-plug's `nih_export_vst3!` expansion (vst3-com vtables), not our code.
 #![allow(semicolon_in_expressions_from_non_local_macros)]
 
-use kick_core::{key_follow_rate, FxChain, KickVoice};
+use kick_core::{key_follow_rate, FxChain, KickVoice, SampleRef};
 use nih_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use triple_buffer::Output;
 
 mod editor;
 mod fx_params;
+mod library;
 mod params;
 mod presets;
 mod render_thread;
@@ -49,9 +50,14 @@ pub struct Kickforge {
     sample_rate: f32,
     /// Per-sample decay factor of the output meter.
     meter_decay: f32,
+    preview: Preview,
 }
 
-/// State shared between the editor (GUI thread) and the audio thread. Lock-free.
+/// Level of the library preview.
+const PREVIEW_GAIN: f32 = 0.7;
+
+/// State shared between the editor (GUI thread) and the audio thread. Lock-free on the
+/// audio side (the preview slot is only ever `try_lock`ed there).
 #[derive(Default)]
 pub struct Shared {
     /// Set by the editor's Hit button; the audio thread triggers a kick and clears it.
@@ -61,6 +67,45 @@ pub struct Shared {
     /// Output peak (linear gain, as f32 bits) for the meter.
     peak_bits: AtomicU32,
     pub render_stats: Arc<RenderStats>,
+    /// Library preview: the editor puts a sample here (or `None` to stop) and sets
+    /// `preview_go`. The audio thread swaps it with the one it was playing, so the old one is
+    /// freed later by the editor, never on the audio thread.
+    pub preview: Mutex<Option<SampleRef>>,
+    pub preview_go: AtomicBool,
+}
+
+impl Shared {
+    /// Plays `sample` once (outside the FX chain), or stops the preview with `None`.
+    pub fn set_preview(&self, sample: Option<SampleRef>) {
+        let mut slot = self.preview.lock().unwrap_or_else(|e| e.into_inner());
+        *slot = sample;
+        self.preview_go.store(true, Ordering::Release);
+    }
+}
+
+/// The library preview being played on the audio thread.
+struct Preview {
+    sample: Option<SampleRef>,
+    /// Position in the sample's own samples.
+    pos: f64,
+}
+
+impl Preview {
+    /// Next stereo sample at `step` (sample rate ratio), linear interpolation.
+    #[inline]
+    fn next(&mut self, step: f64) -> (f32, f32) {
+        let Some(s) = &self.sample else {
+            return (0.0, 0.0);
+        };
+        let i = self.pos as usize;
+        if i + 1 >= s.len() {
+            return (0.0, 0.0);
+        }
+        let f = (self.pos - i as f64) as f32;
+        let lerp = |x: &[f32]| x[i] + (x[i + 1] - x[i]) * f;
+        self.pos += step;
+        (lerp(&s.left), lerp(&s.right))
+    }
 }
 
 impl Shared {
@@ -69,6 +114,40 @@ impl Shared {
     }
     fn set_peak(&self, v: f32) {
         self.peak_bits.store(v.to_bits(), Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::*;
+
+    #[test]
+    fn preview_plays_once_at_the_session_rate() {
+        let x: Vec<f32> = (0..100).map(|i| i as f32).collect();
+        let s: SampleRef = kick_core::Sample::new("t", 24_000.0, x.clone(), x).into();
+        let mut p = Preview {
+            sample: Some(s),
+            pos: 0.0,
+        };
+        // A 24 kHz sample at 48 kHz: half steps, linearly interpolated.
+        let out: Vec<f32> = (0..4).map(|_| p.next(0.5).0).collect();
+        assert_eq!(out, [0.0, 0.5, 1.0, 1.5]);
+        // Ends in silence, and stays there.
+        let rest: Vec<f32> = (0..300).map(|_| p.next(0.5).0).collect();
+        assert!(rest[200..].iter().all(|&v| v == 0.0));
+    }
+
+    #[test]
+    fn preview_swap_hands_the_old_sample_back() {
+        let shared = Shared::default();
+        let a: SampleRef = kick_core::Sample::new("a", 48_000.0, vec![0.0; 8], vec![0.0; 8]).into();
+        shared.set_preview(Some(a.clone()));
+        let mut playing: Option<SampleRef> = None;
+        assert!(shared.preview_go.swap(false, Ordering::Acquire));
+        std::mem::swap(&mut *shared.preview.lock().unwrap(), &mut playing);
+        assert_eq!(playing.as_ref(), Some(&a));
+        // The editor's slot is empty now; the next set replaces nothing the audio side owns.
+        assert!(shared.preview.lock().unwrap().is_none());
     }
 }
 
@@ -86,6 +165,10 @@ impl Default for Kickforge {
             was_looping: false,
             sample_rate: 44_100.0,
             meter_decay: 0.0,
+            preview: Preview {
+                sample: None,
+                pos: 0.0,
+            },
         }
     }
 }
@@ -212,6 +295,22 @@ impl Plugin for Kickforge {
         }
         self.was_looping = looping;
         let beat_len = (60.0 / LOOP_BPM * self.sample_rate) as usize;
+
+        // A new library preview (or a stop): swap it in without blocking.
+        if self.shared.preview_go.swap(false, Ordering::Acquire) {
+            match self.shared.preview.try_lock() {
+                Ok(mut slot) => {
+                    std::mem::swap(&mut *slot, &mut self.preview.sample);
+                    self.preview.pos = 0.0;
+                }
+                Err(_) => self.shared.preview_go.store(true, Ordering::Release),
+            }
+        }
+        let preview_step = self
+            .preview
+            .sample
+            .as_ref()
+            .map_or(1.0, |s| s.sample_rate as f64 / self.sample_rate as f64);
         let mut peak = self.shared.peak() * self.meter_decay.powi(buffer.samples() as i32);
 
         for (sample_id, mut channel_samples) in buffer.iter_samples().enumerate() {
@@ -247,7 +346,11 @@ impl Plugin for Kickforge {
             } else {
                 (left, right)
             };
-            let (left, right) = (left * gain, right * gain);
+            let (pl, pr) = self.preview.next(preview_step);
+            let (left, right) = (
+                (left + pl * PREVIEW_GAIN) * gain,
+                (right + pr * PREVIEW_GAIN) * gain,
+            );
             peak = peak.max(left.abs()).max(right.abs());
 
             let mut channels = channel_samples.iter_mut();
