@@ -735,3 +735,97 @@ param-slider.fade-slider label {
     background-color: #3a3a40;
     color: #ededed;
 }
+
+/* ---------- presets */
+
+.root .round.button:hover,
+.root .chip-button.button:hover,
+.root .preset:hover {
+    background-color: #28282c;
+}
+
+.root .preset.open {
+    background-color: #28282c;
+}
+
+.root .chip-button.primary {
+    background-color: #ededed;
+    color: #141416;
+}
+
+.root .ab:hover {
+    background-color: #28282c;
+}
+
+.root .ab.on:hover {
+    background-color: #ededed;
+}
+
+.root .preset-input {
+    width: 260px;
+    height: 44px;
+    border-radius: 22px;
+    border-width: 1px;
+    border-color: #55555c;
+    background-color: #1a1a1d;
+    color: #ededed;
+    font-size: 14;
+    child-left: 18px;
+    child-right: 18px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.browser {
+    height: 1s;
+    child-space: 16px;
+}
+
+.root .browser .folder {
+    color: #6c6c72;
+}
+
+.root .category {
+    height: 34px;
+    border-radius: 17px;
+    child-left: 14px;
+    child-right: 14px;
+    child-top: 1s;
+    child-bottom: 1s;
+    font-size: 13;
+}
+
+.root .category:hover {
+    background-color: #1f1f23;
+}
+
+.root .category.on {
+    background-color: #28282c;
+}
+
+.root .preset-tile {
+    width: 1s;
+    height: 64px;
+    border-radius: 12px;
+    background-color: #1f1f23;
+    child-left: 14px;
+    child-right: 14px;
+    child-top: 1s;
+    child-bottom: 1s;
+    row-between: 2px;
+}
+
+.root .preset-tile:hover {
+    background-color: #28282c;
+}
+
+.root .preset-tile.on {
+    border-width: 1px;
+    border-color: #395fff;
+    background-color: #1c2240;
+}
+
+.root .preset-tile.filler,
+.root .preset-tile.filler:hover {
+    background-color: transparent;
+}

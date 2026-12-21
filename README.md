@@ -2,11 +2,11 @@
 
 Open-source techno kick builder, written in Rust. Builds as **VST3** and **CLAP**.
 
-> Status: **M4** (FX tab). Synth layers (Click, Body, Rumble, To Kick), up to 12 sample layers
+> Status: **M5** in progress (presets done; sample library next). Synth layers (Click, Body, Rumble, To Kick), up to 12 sample layers
 > on a timeline, and an effect chain on the summed kick (Drive, EQ, Transient, Filter, Glue,
 > Clipper, Limiter). The stereo kick is rendered on a background thread and played back on each MIDI
-> note through the chain, so what you hear is exactly what you export. Presets, the sample
-> library and drag-out come next. See [PLAN.md](PLAN.md).
+> note through the chain, so what you hear is exactly what you export. 32 factory presets,
+> user presets, A/B and Randomise. The sample library and drag-out come next. See [PLAN.md](PLAN.md).
 
 ## Build
 
@@ -83,6 +83,28 @@ The chain runs on the audio thread after the voice (so it also shapes the key-fo
 layers), and starts from a clean state on each hit from silence, exactly as the export does.
 FX knobs act immediately. All seven modules on, with the Clipper at 4x, cost about 1.4 % of one
 core at 48 kHz while a kick sounds; the chain stops half a second after the hit ends.
+
+## Presets, A/B and Randomise
+
+The header's **‹ name ›** steps through the presets; click the name to open the browser
+(categories on the left: Init, Peak Time, Hard, Industrial, Rumble, Minimal, Deep / Dub,
+User). A preset is the whole kick: synth layers, sample slots **with their audio**, the FX
+chain and the output settings (not the window size). Factory presets use only the synth
+layers, so loading one empties the slots.
+
+- **Save** asks for a name and writes a `.kfpreset` file (JSON) to the user folder:
+  `~/Library/Application Support/Kickforge/Presets` on macOS, `%APPDATA%\Kickforge\Presets`
+  on Windows, `~/.local/share/kickforge/presets` on Linux. The same name overwrites. Files
+  copied into that folder show up after **Rescan**.
+- **A / B**: two sounds to compare. Switching keeps the side you leave; the first switch to
+  B copies A.
+- **Randomise** makes a new kick from the current one: synth layers (kept in musical
+  ranges), FX knobs and switches, and each loaded slot's volume, pitch, start and drive.
+  Layers with **L** (lock) on are kept: the Synth row and each sample slot have one. Mutes,
+  solos, the samples and the chain order are never touched.
+
+Loading a preset, A/B and Randomise each restore the whole state at once, so the host sees
+one change (its undo and automation follow).
 
 ## Listen without a DAW (render to WAV)
 

@@ -442,7 +442,7 @@ fn synth_row(cx: &mut Context, params: Arc<KickforgeParams>, compact: bool) {
                         cx,
                         |p| &p.synth_mute,
                         |p| &p.synth_solo,
-                        None,
+                        |p| &p.synth_lock,
                         |p| &p.key_follow,
                     );
                 } else {
@@ -459,7 +459,7 @@ fn synth_row(cx: &mut Context, params: Arc<KickforgeParams>, compact: bool) {
                     cx,
                     |p| &p.synth_mute,
                     |p| &p.synth_solo,
-                    None,
+                    |p| &p.synth_lock,
                     |p| &p.key_follow,
                 );
             }
@@ -498,7 +498,7 @@ fn sample_row(cx: &mut Context, params: Arc<KickforgeParams>, slot: usize, compa
                         cx,
                         move |p| &p.slots[slot].mute,
                         move |p| &p.slots[slot].solo,
-                        Some(slot),
+                        move |p| &p.slots[slot].lock,
                         move |p| &p.slots[slot].key_follow,
                     );
                 } else {
@@ -515,7 +515,7 @@ fn sample_row(cx: &mut Context, params: Arc<KickforgeParams>, slot: usize, compa
                     cx,
                     move |p| &p.slots[slot].mute,
                     move |p| &p.slots[slot].solo,
-                    Some(slot),
+                    move |p| &p.slots[slot].lock,
                     move |p| &p.slots[slot].key_follow,
                 );
             }
@@ -560,21 +560,18 @@ fn empty_row(cx: &mut Context, slot: usize) {
     .class("compact");
 }
 
-/// M, S, lock (sample slots only) and KEY buttons of a row.
-fn row_buttons<M, S, K>(cx: &mut Context, mute: M, solo: S, lock_slot: Option<usize>, key: K)
+/// M, S, L (lock) and KEY buttons of a row.
+fn row_buttons<M, S, L, K>(cx: &mut Context, mute: M, solo: S, lock: L, key: K)
 where
     M: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
     S: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
+    L: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
     K: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
 {
     HStack::new(cx, move |cx| {
         toggle_button(cx, "M", "Mute", mute);
         toggle_button(cx, "S", "Solo", solo);
-        if let Some(slot) = lock_slot {
-            toggle_button(cx, "L", "Keep this layer when randomising", move |p| {
-                &p.slots[slot].lock
-            });
-        }
+        toggle_button(cx, "L", "Keep this layer when randomising", lock);
         toggle_button(cx, "KEY", "Follow the played note", key);
     })
     .class("row-buttons")

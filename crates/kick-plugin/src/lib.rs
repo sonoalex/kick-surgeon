@@ -19,6 +19,7 @@ use triple_buffer::Output;
 mod editor;
 mod fx_params;
 mod params;
+mod presets;
 mod render_thread;
 mod samples;
 mod widgets;

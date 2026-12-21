@@ -1,0 +1,357 @@
+//! Presets in the editor: the header's browser bar (‹ name ›, A/B, Randomise, Save), the save
+//! field, and the preset browser page that opens in place of the tab content.
+
+use nih_plug::prelude::PluginState;
+use nih_plug_vizia::vizia::prelude::*;
+
+use super::{UiData, UiEvent};
+use crate::presets::{self, Preset};
+
+/// What one A/B side holds while the other is showing.
+#[derive(Debug, Clone)]
+pub struct AbSide {
+    state: PluginState,
+    name: String,
+    category: String,
+    index: Option<usize>,
+}
+
+/// Grid columns of the browser.
+const COLUMNS: usize = 4;
+
+// ---------------------------------------------------------------- actions
+
+fn show(data: &mut UiData, name: &str, category: &str, index: Option<usize>) {
+    data.preset = index;
+    data.preset_name = name.to_string();
+    data.preset_category = category.to_string();
+}
+
+pub fn load(data: &mut UiData, index: usize) {
+    let Some(p) = data.presets.get(index).cloned() else {
+        return;
+    };
+    data.gui.set_state(p.state.clone());
+    show(data, &p.name, &p.category, Some(index));
+}
+
+/// The next (`+1`) or previous (`-1`) preset, wrapping; within the browser's category if one
+/// is picked.
+pub fn step(data: &mut UiData, dir: i32) {
+    let candidates: Vec<usize> = (0..data.presets.len())
+        .filter(|&i| {
+            data.browse_category
+                .as_ref()
+                .is_none_or(|c| data.presets[i].category == *c)
+        })
+        .collect();
+    if candidates.is_empty() {
+        return;
+    }
+    let pos = data
+        .preset
+        .and_then(|i| candidates.iter().position(|&c| c == i));
+    let n = candidates.len() as i32;
+    let next = match pos {
+        Some(p) => (p as i32 + dir).rem_euclid(n),
+        None if dir < 0 => n - 1,
+        None => 0,
+    };
+    load(data, candidates[next as usize]);
+}
+
+/// Shows A or B. The side being left keeps the current sound; a side never used starts as a
+/// copy of the other.
+pub fn select_side(data: &mut UiData, side: usize) {
+    if side == data.ab_side || side > 1 {
+        return;
+    }
+    let current = AbSide {
+        state: presets::as_preset(data.gui.get_state()),
+        name: data.preset_name.clone(),
+        category: data.preset_category.clone(),
+        index: data.preset,
+    };
+    data.ab[data.ab_side] = Some(current.clone());
+    data.ab_side = side;
+    match data.ab[side].clone() {
+        Some(other) => {
+            data.gui.set_state(other.state);
+            show(data, &other.name, &other.category, other.index);
+        }
+        None => data.ab[side] = Some(current),
+    }
+}
+
+pub fn randomise(data: &mut UiData) {
+    let mut state = presets::as_preset(data.gui.get_state());
+    presets::randomise(&mut state, &mut fastrand::Rng::new());
+    data.gui.set_state(state);
+    show(data, "Randomised", "LOCKED LAYERS KEPT", None);
+}
+
+pub fn start_saving(data: &mut UiData) {
+    data.save_name = match data.preset {
+        // Saving over a factory preset would only shadow it: suggest a new name.
+        Some(i) if data.presets[i].path.is_none() => format!("{} (edit)", data.preset_name),
+        _ => data.preset_name.clone(),
+    };
+    data.saving = true;
+}
+
+pub fn save(data: &mut UiData) {
+    let Some(dir) = presets::user_dir() else {
+        data.preset_category = "NO PRESET FOLDER".into();
+        data.saving = false;
+        return;
+    };
+    match presets::write(&dir, &data.save_name, &data.gui.get_state()) {
+        Ok(saved) => {
+            reload(data);
+            let index = data.presets.iter().position(|p| p.path == saved.path);
+            show(data, &saved.name, presets::USER, index);
+            data.saving = false;
+        }
+        // Stay in the field so the name can be fixed.
+        Err(err) => data.preset_category = err.to_uppercase(),
+    }
+}
+
+/// Re-reads the user folder.
+pub fn reload(data: &mut UiData) {
+    let current = data.preset.and_then(|i| data.presets.get(i)).cloned();
+    data.presets = presets::all().into();
+    data.preset = current.and_then(|c| {
+        data.presets
+            .iter()
+            .position(|p| p.name == c.name && p.category == c.category)
+    });
+    data.presets_version += 1;
+}
+
+// ---------------------------------------------------------------- header
+
+pub fn preset_bar(cx: &mut Context) {
+    Binding::new(cx, UiData::saving, |cx, saving| {
+        if saving.get(cx) {
+            save_bar(cx);
+        } else {
+            browse_bar(cx);
+        }
+    });
+}
+
+fn browse_bar(cx: &mut Context) {
+    Label::new(cx, "‹")
+        .class("round")
+        .class("button")
+        .cursor(CursorIcon::Hand)
+        .on_press(|cx| cx.emit(UiEvent::PresetStep(-1)))
+        .tooltip(|cx| {
+            Label::new(cx, "Previous preset");
+        });
+    VStack::new(cx, |cx| {
+        Label::new(cx, UiData::preset_name).class("preset-name");
+        Label::new(cx, UiData::preset_category).class("meta");
+    })
+    .class("preset")
+    .toggle_class("open", UiData::browsing)
+    .cursor(CursorIcon::Hand)
+    .on_press(|cx| cx.emit(UiEvent::ToggleBrowser))
+    .tooltip(|cx| {
+        Label::new(cx, "Browse presets");
+    });
+    Label::new(cx, "›")
+        .class("round")
+        .class("button")
+        .cursor(CursorIcon::Hand)
+        .on_press(|cx| cx.emit(UiEvent::PresetStep(1)))
+        .tooltip(|cx| {
+            Label::new(cx, "Next preset");
+        });
+    HStack::new(cx, |cx| {
+        for (side, name) in [(0, "A"), (1, "B")] {
+            Label::new(cx, name)
+                .class("ab")
+                .toggle_class("on", UiData::ab_side.map(move |s| *s == side))
+                .cursor(CursorIcon::Hand)
+                .on_press(move |cx| cx.emit(UiEvent::AbSelect(side)));
+        }
+    })
+    .class("ab-group")
+    .tooltip(|cx| {
+        Label::new(cx, "Two sounds to compare: each side remembers its own");
+    });
+    Label::new(cx, "Randomise")
+        .class("chip-button")
+        .class("button")
+        .cursor(CursorIcon::Hand)
+        .on_press(|cx| cx.emit(UiEvent::Randomise))
+        .tooltip(|cx| {
+            Label::new(
+                cx,
+                "New synth, FX and slot settings · layers with L (lock) on are kept",
+            );
+        });
+    Label::new(cx, "Save")
+        .class("chip-button")
+        .class("button")
+        .cursor(CursorIcon::Hand)
+        .on_press(|cx| cx.emit(UiEvent::SaveStart))
+        .tooltip(|cx| {
+            Label::new(cx, "Save as a user preset (samples included)");
+        });
+}
+
+fn save_bar(cx: &mut Context) {
+    let field = Textbox::new(cx, UiData::save_name)
+        .class("preset-input")
+        .on_edit(|cx, text| cx.emit(UiEvent::SaveEdit(text)))
+        .on_submit(|cx, _, enter| {
+            if enter {
+                cx.emit(UiEvent::SaveConfirm);
+            }
+        })
+        .entity();
+    // Ready to type, with the suggested name selected.
+    for e in [TextEvent::StartEdit, TextEvent::SelectAll] {
+        cx.emit_custom(Event::new(e).target(field).origin(field));
+    }
+    Label::new(cx, UiData::preset_category)
+        .class("meta")
+        .width(Pixels(110.0));
+    Label::new(cx, "Save")
+        .class("chip-button")
+        .class("primary")
+        .cursor(CursorIcon::Hand)
+        .on_press(|cx| cx.emit(UiEvent::SaveConfirm));
+    Label::new(cx, "Cancel")
+        .class("chip-button")
+        .class("button")
+        .cursor(CursorIcon::Hand)
+        .on_press(|cx| cx.emit(UiEvent::SaveCancel));
+}
+
+// ---------------------------------------------------------------- browser page
+
+pub fn browser_page(cx: &mut Context) {
+    VStack::new(cx, |cx| {
+        HStack::new(cx, |cx| {
+            Label::new(cx, "Presets").class("panel-title");
+            Label::new(
+                cx,
+                UiData::presets.map(|p| {
+                    let user = p.iter().filter(|p| p.path.is_some()).count();
+                    format!("{} FACTORY · {user} USER", p.len() - user)
+                }),
+            )
+            .class("meta");
+            Element::new(cx).width(Stretch(1.0));
+            let folder = presets::user_dir()
+                .map(|d| d.display().to_string())
+                .unwrap_or_default();
+            Label::new(cx, &format!("USER PRESETS IN {folder}"))
+                .class("meta")
+                .class("folder");
+            Label::new(cx, "Rescan")
+                .class("small-button")
+                .cursor(CursorIcon::Hand)
+                .on_press(|cx| cx.emit(UiEvent::PresetRescan));
+            Label::new(cx, "Done")
+                .class("small-button")
+                .class("primary")
+                .cursor(CursorIcon::Hand)
+                .on_press(|cx| cx.emit(UiEvent::ToggleBrowser));
+        })
+        .height(Pixels(28.0))
+        .col_between(Pixels(12.0))
+        .child_top(Stretch(1.0))
+        .child_bottom(Stretch(1.0));
+
+        Binding::new(cx, UiData::presets_version, |cx, _| {
+            let presets = UiData::presets.get(cx);
+            HStack::new(cx, move |cx| {
+                categories(cx, &presets);
+                let presets = presets.clone();
+                Binding::new(cx, UiData::browse_category, move |cx, category| {
+                    grid(cx, &presets, category.get(cx));
+                });
+            })
+            .col_between(Pixels(16.0));
+        });
+    })
+    .class("panel")
+    .class("browser")
+    .row_between(Pixels(14.0));
+}
+
+fn categories(cx: &mut Context, all: &[Preset]) {
+    VStack::new(cx, |cx| {
+        let mut entries: Vec<(Option<String>, String, usize)> =
+            vec![(None, "All".into(), all.len())];
+        for c in presets::categories(all) {
+            let n = all.iter().filter(|p| p.category == c).count();
+            entries.push((Some(c.clone()), c, n));
+        }
+        if !entries
+            .iter()
+            .any(|(c, ..)| c.as_deref() == Some(presets::USER))
+        {
+            entries.push((Some(presets::USER.into()), presets::USER.into(), 0));
+        }
+        for (key, name, n) in entries {
+            let selected = key.clone();
+            HStack::new(cx, move |cx| {
+                Label::new(cx, &name).width(Stretch(1.0));
+                Label::new(cx, &n.to_string()).class("meta");
+            })
+            .class("category")
+            .toggle_class("on", UiData::browse_category.map(move |c| *c == selected))
+            .cursor(CursorIcon::Hand)
+            .on_press(move |cx| cx.emit(UiEvent::BrowseCategory(key.clone())));
+        }
+    })
+    .width(Pixels(200.0))
+    .row_between(Pixels(4.0));
+}
+
+fn grid(cx: &mut Context, all: &[Preset], category: Option<String>) {
+    let shown: Vec<(usize, String, String)> = all
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| category.as_ref().is_none_or(|c| p.category == *c))
+        .map(|(i, p)| (i, p.name.clone(), p.category.clone()))
+        .collect();
+    ScrollView::new(cx, 0.0, 0.0, false, true, move |cx| {
+        VStack::new(cx, |cx| {
+            if shown.is_empty() {
+                Label::new(cx, "No presets here yet: Save puts the current kick here.")
+                    .class("meta");
+            }
+            for row in shown.chunks(COLUMNS) {
+                HStack::new(cx, |cx| {
+                    for (index, name, category) in row.iter().cloned() {
+                        VStack::new(cx, |cx| {
+                            Label::new(cx, &name).class("strong");
+                            Label::new(cx, &category.to_uppercase()).class("meta");
+                        })
+                        .class("preset-tile")
+                        .toggle_class("on", UiData::preset.map(move |p| *p == Some(index)))
+                        .cursor(CursorIcon::Hand)
+                        .on_press(move |cx| cx.emit(UiEvent::PresetLoad(index)));
+                    }
+                    for _ in row.len()..COLUMNS {
+                        Element::new(cx).class("preset-tile").class("filler");
+                    }
+                })
+                .height(Auto)
+                .col_between(Pixels(10.0));
+            }
+        })
+        .height(Auto)
+        .row_between(Pixels(10.0))
+        .child_right(Pixels(12.0));
+    })
+    .width(Stretch(1.0))
+    .height(Stretch(1.0));
+}

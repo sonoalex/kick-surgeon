@@ -2355,6 +2355,7 @@ name = "kick_plugin"
 version = "0.1.0"
 dependencies = [
  "base64",
+ "fastrand 2.5.0",
  "kick-core",
  "nih_plug",
  "nih_plug_vizia",

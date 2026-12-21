@@ -54,7 +54,7 @@ pub struct SlotParams {
     pub solo: BoolParam,
     #[id = "slot_key"]
     pub key_follow: BoolParam,
-    /// Keep this layer when randomising (used by M5's Randomise).
+    /// Keep this layer when randomising.
     #[id = "slot_lock"]
     pub lock: BoolParam,
     #[id = "slot_start"]
@@ -308,6 +308,9 @@ pub struct KickforgeParams {
     pub synth_mute: BoolParam,
     #[id = "synth_solo"]
     pub synth_solo: BoolParam,
+    /// Keep the synth layers when randomising.
+    #[id = "synth_lock"]
+    pub synth_lock: BoolParam,
 
     // ---- render: Kick tab
     #[nested(array, group = "Slot")]
@@ -637,6 +640,7 @@ impl Default for KickforgeParams {
             to_kick_width: width("To Kick Width", k.width),
             synth_mute: BoolParam::new("Synth Mute", false),
             synth_solo: BoolParam::new("Synth Solo", false),
+            synth_lock: BoolParam::new("Synth Lock", false),
 
             slots: std::array::from_fn(|i| SlotParams::new(i + 1)),
             auto_gain: BoolParam::new("Auto Gain", true),

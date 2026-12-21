@@ -1,10 +1,10 @@
 //! Kickforge editor (vizia), following the dark UI mockup: header, three tabs
 //! (Kick · Synth · FX), kick display, layer mix and one panel per synth layer.
 //!
-//! The Kick, Synth and FX tabs are live. Presets and the sample library (M5) and drag-out
+//! The Kick, Synth and FX tabs and the presets are live. The sample library (M5) and drag-out
 //! (M6) are drawn dimmed with the milestone that brings them.
 
-use nih_plug::prelude::{util, BoolParam, Editor, Enum, EnumParam, FloatParam, Param};
+use nih_plug::prelude::{util, BoolParam, Editor, Enum, EnumParam, FloatParam, GuiContext, Param};
 use nih_plug_vizia::vizia::prelude::*;
 use nih_plug_vizia::widgets::param_base::ParamWidgetBase;
 use nih_plug_vizia::widgets::{ParamEvent, ResizeHandle};
@@ -13,6 +13,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use crate::params::LayerSwitches;
+use crate::presets::{self, Preset};
 use crate::widgets::theme::{self, Rgb};
 use crate::widgets::{waveform, Fader, Knob, Logo, Meter, Waveform};
 use crate::{KickforgeParams, Shared, LOOP_BPM};
@@ -46,6 +47,7 @@ impl Tab {
 
 mod fx_tab;
 mod kick_tab;
+mod preset_ui;
 use kick_tab::Selected;
 
 #[derive(Lens)]
@@ -66,6 +68,28 @@ struct UiData {
     clip_preview: bool,
     /// FX tab: the module being dragged to a new place.
     fx_drag: Option<kick_core::Module>,
+
+    /// Host connection: reads and restores the whole state (presets, A/B).
+    gui: Arc<dyn GuiContext>,
+    /// Factory presets, then the user's.
+    presets: Arc<Vec<Preset>>,
+    /// Bumped when `presets` is re-read, so the browser rebuilds.
+    presets_version: u32,
+    /// The loaded preset, if the sound still is one.
+    preset: Option<usize>,
+    preset_name: String,
+    /// Shown under the name: the category, or a note.
+    preset_category: String,
+    /// 0 = A, 1 = B.
+    ab_side: usize,
+    ab: [Option<preset_ui::AbSide>; 2],
+    /// The preset browser is open in place of the tab.
+    browsing: bool,
+    /// The browser's category (`None` = all). Also limits ‹ ›.
+    browse_category: Option<String>,
+    /// The header shows the name field of Save.
+    saving: bool,
+    save_name: String,
 }
 
 enum UiEvent {
@@ -93,6 +117,17 @@ enum UiEvent {
     FxDrop(usize),
     /// The mouse came up anywhere: the drag is over.
     FxDragEnd,
+    PresetStep(i32),
+    PresetLoad(usize),
+    PresetRescan,
+    ToggleBrowser,
+    BrowseCategory(Option<String>),
+    AbSelect(usize),
+    Randomise,
+    SaveStart,
+    SaveEdit(String),
+    SaveConfirm,
+    SaveCancel,
 }
 
 impl Model for UiData {
@@ -103,7 +138,10 @@ impl Model for UiData {
                 self.looping = !self.looping;
                 self.shared.looping.store(self.looping, Ordering::Relaxed);
             }
-            UiEvent::SetTab(tab) => self.tab = *tab,
+            UiEvent::SetTab(tab) => {
+                self.tab = *tab;
+                self.browsing = false;
+            }
             UiEvent::Select(s) => self.selected = *s,
             UiEvent::ToggleShowAll => self.show_all = !self.show_all,
             UiEvent::Load(slot) => kick_tab::load_into(cx, self, *slot),
@@ -119,6 +157,27 @@ impl Model for UiData {
             UiEvent::FxDragStart(m) => self.fx_drag = Some(*m),
             UiEvent::FxDrop(place) => fx_tab::drop_module(cx, self, *place),
             UiEvent::FxDragEnd => self.fx_drag = None,
+            UiEvent::PresetStep(dir) => preset_ui::step(self, *dir),
+            UiEvent::PresetLoad(i) => preset_ui::load(self, *i),
+            UiEvent::PresetRescan => preset_ui::reload(self),
+            UiEvent::ToggleBrowser => {
+                self.browsing = !self.browsing;
+                if self.browsing {
+                    preset_ui::reload(self);
+                }
+            }
+            UiEvent::BrowseCategory(c) => self.browse_category = c.clone(),
+            UiEvent::AbSelect(side) => preset_ui::select_side(self, *side),
+            UiEvent::Randomise => preset_ui::randomise(self),
+            UiEvent::SaveStart => preset_ui::start_saving(self),
+            UiEvent::SaveEdit(text) => self.save_name = text.clone(),
+            UiEvent::SaveConfirm => preset_ui::save(self),
+            UiEvent::SaveCancel => {
+                self.saving = false;
+                if let Some(i) = self.preset {
+                    self.preset_category = self.presets[i].category.clone();
+                }
+            }
         });
         // A drop target emits `FxDrop` as the mouse-up passes it; this ends the drag after
         // that (events are handled in order), wherever the mouse came up.
@@ -135,7 +194,7 @@ pub(crate) fn create(
     shared: Arc<Shared>,
     editor_state: Arc<ViziaState>,
 ) -> Option<Box<dyn Editor>> {
-    create_vizia_editor(editor_state, ViziaTheming::Custom, move |cx, _| {
+    create_vizia_editor(editor_state, ViziaTheming::Custom, move |cx, gui| {
         assets::register_noto_sans_light(cx);
         assets::register_noto_sans_thin(cx);
         cx.add_font_mem(POPPINS_REGULAR);
@@ -155,6 +214,19 @@ pub(crate) fn create(
             fx_adding: false,
             clip_preview: false,
             fx_drag: None,
+
+            gui,
+            presets: presets::all().into(),
+            presets_version: 0,
+            preset: None,
+            preset_name: "Current kick".into(),
+            preset_category: "CLICK TO BROWSE PRESETS".into(),
+            ab_side: 0,
+            ab: [None, None],
+            browsing: false,
+            browse_category: None,
+            saving: false,
+            save_name: String::new(),
         }
         .build(cx);
 
@@ -163,10 +235,17 @@ pub(crate) fn create(
             header(cx);
             tab_bar(cx);
             let params = params.clone();
-            Binding::new(cx, UiData::tab, move |cx, tab| match tab.get(cx) {
-                Tab::Kick => kick_tab::kick_page(cx, params.clone()),
-                Tab::Synth => synth_page(cx, params.clone()),
-                Tab::Fx => fx_tab::fx_page(cx, params.clone()),
+            Binding::new(cx, UiData::browsing, move |cx, browsing| {
+                if browsing.get(cx) {
+                    preset_ui::browser_page(cx);
+                    return;
+                }
+                let params = params.clone();
+                Binding::new(cx, UiData::tab, move |cx, tab| match tab.get(cx) {
+                    Tab::Kick => kick_tab::kick_page(cx, params.clone()),
+                    Tab::Synth => synth_page(cx, params.clone()),
+                    Tab::Fx => fx_tab::fx_page(cx, params.clone()),
+                });
             });
         })
         .class("root")
@@ -198,35 +277,13 @@ fn header(cx: &mut Context) {
         .child_top(Stretch(1.0))
         .child_bottom(Stretch(1.0));
 
-        // Preset browser, A/B, randomise and save arrive with presets (M5).
-        HStack::new(cx, |cx| {
-            Label::new(cx, "‹").class("round").class("unavailable");
-            VStack::new(cx, |cx| {
-                Label::new(cx, "Default kick").class("preset-name");
-                Label::new(cx, "PRESETS · M5").class("meta");
-            })
-            .class("preset")
-            .class("unavailable");
-            Label::new(cx, "›").class("round").class("unavailable");
-            HStack::new(cx, |cx| {
-                Label::new(cx, "A").class("ab").class("on");
-                Label::new(cx, "B").class("ab");
-            })
-            .class("ab-group")
-            .class("unavailable");
-            Label::new(cx, "Randomise")
-                .class("chip-button")
-                .class("unavailable");
-            Label::new(cx, "Save")
-                .class("chip-button")
-                .class("unavailable");
-        })
-        .width(Stretch(1.0))
-        .col_between(Pixels(8.0))
-        .child_left(Stretch(1.0))
-        .child_right(Stretch(1.0))
-        .child_top(Stretch(1.0))
-        .child_bottom(Stretch(1.0));
+        HStack::new(cx, preset_ui::preset_bar)
+            .width(Stretch(1.0))
+            .col_between(Pixels(8.0))
+            .child_left(Stretch(1.0))
+            .child_right(Stretch(1.0))
+            .child_top(Stretch(1.0))
+            .child_bottom(Stretch(1.0));
 
         Label::new(cx, "Drag kick to DAW")
             .class("drag-out")
