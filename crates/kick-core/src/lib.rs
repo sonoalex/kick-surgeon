@@ -15,6 +15,7 @@
 //! - deterministic output for the same parameters;
 //! - no plugin or GUI dependencies, so it can be tested and rendered offline.
 
+pub mod analysis;
 pub mod body;
 pub mod click;
 pub mod dsp;

@@ -12,7 +12,7 @@
 use kick_core::{key_follow_rate, FxChain, FxSettings, KickVoice, SampleRef};
 use nih_plug::prelude::*;
 use std::num::NonZeroU32;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use triple_buffer::Output;
 
@@ -79,6 +79,56 @@ pub struct Shared {
     pub preview_go: AtomicBool,
     /// The session's sample rate (f32 bits; 0 before `initialize`), for exports.
     sample_rate_bits: AtomicU32,
+    /// The latest output, for the editor's live spectrum.
+    pub scope: Scope,
+}
+
+/// Samples the [`Scope`] keeps (a power of two).
+pub const SCOPE_LEN: usize = 16_384;
+
+/// The newest output samples (mid), written by the audio thread and read by the editor
+/// without locks. A read may see a few samples of the next block: harmless for an analyser.
+pub struct Scope {
+    buf: Box<[AtomicU32]>,
+    /// Samples written so far (wrapping); the next one goes to `written % SCOPE_LEN`.
+    written: AtomicUsize,
+}
+
+impl Default for Scope {
+    fn default() -> Self {
+        Self {
+            buf: (0..SCOPE_LEN).map(|_| AtomicU32::new(0)).collect(),
+            written: AtomicUsize::new(0),
+        }
+    }
+}
+
+impl Scope {
+    /// How many samples have been written: changes whenever audio is processed.
+    pub fn written(&self) -> usize {
+        self.written.load(Ordering::Acquire)
+    }
+
+    /// Copies the newest `out.len()` samples (at most [`SCOPE_LEN`]), oldest first.
+    pub fn read_latest(&self, out: &mut [f32]) {
+        let end = self.written();
+        let n = out.len().min(SCOPE_LEN);
+        for (i, v) in out[..n].iter_mut().enumerate() {
+            let at = end.wrapping_sub(n - i) % SCOPE_LEN;
+            *v = f32::from_bits(self.buf[at].load(Ordering::Relaxed));
+        }
+    }
+
+    /// Audio thread: writes sample number `at` (counting on from `written`). The editor
+    /// sees it after [`Scope::publish`].
+    #[inline]
+    fn store(&self, at: usize, v: f32) {
+        self.buf[at % SCOPE_LEN].store(v.to_bits(), Ordering::Relaxed);
+    }
+
+    fn publish(&self, written: usize) {
+        self.written.store(written, Ordering::Release);
+    }
 }
 
 impl Shared {
@@ -132,6 +182,21 @@ impl Shared {
 #[cfg(test)]
 mod preview_tests {
     use super::*;
+
+    #[test]
+    fn scope_returns_the_newest_samples_in_order() {
+        let scope = Scope::default();
+        let mut at = scope.written();
+        for i in 0..SCOPE_LEN + 10 {
+            scope.store(at, i as f32);
+            at = at.wrapping_add(1);
+        }
+        scope.publish(at);
+        let mut out = [0.0; 4];
+        scope.read_latest(&mut out);
+        let last = (SCOPE_LEN + 9) as f32;
+        assert_eq!(out, [last - 3.0, last - 2.0, last - 1.0, last]);
+    }
 
     #[test]
     fn preview_plays_once_at_the_session_rate() {
@@ -333,6 +398,7 @@ impl Plugin for Kickforge {
             .as_ref()
             .map_or(1.0, |s| s.sample_rate as f64 / self.sample_rate as f64);
         let mut peak = self.shared.peak() * self.meter_decay.powi(buffer.samples() as i32);
+        let mut scope_at = self.shared.scope.written();
 
         for (sample_id, mut channel_samples) in buffer.iter_samples().enumerate() {
             // Every MIDI event scheduled at or before this sample.
@@ -374,6 +440,8 @@ impl Plugin for Kickforge {
                 (right + pr * PREVIEW_GAIN) * gain,
             );
             peak = peak.max(left.abs()).max(right.abs());
+            self.shared.scope.store(scope_at, 0.5 * (left + right));
+            scope_at = scope_at.wrapping_add(1);
 
             let mut channels = channel_samples.iter_mut();
             if let Some(l) = channels.next() {
@@ -385,6 +453,7 @@ impl Plugin for Kickforge {
         }
 
         self.shared.set_peak(peak);
+        self.shared.scope.publish(scope_at);
         ProcessStatus::Normal
     }
 }

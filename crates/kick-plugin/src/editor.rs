@@ -16,7 +16,8 @@ use crate::library::{self, Item};
 use crate::params::LayerSwitches;
 use crate::presets::{self, Preset};
 use crate::widgets::theme::{self, Rgb};
-use crate::widgets::{waveform, Fader, Knob, Logo, Meter, Waveform};
+use crate::widgets::waveform::{self, DisplayMode};
+use crate::widgets::{Fader, Knob, Logo, Meter, Waveform};
 use crate::{KickforgeParams, Shared, LOOP_BPM};
 use library_ui::LibSource;
 use std::path::PathBuf;
@@ -65,6 +66,8 @@ struct UiData {
     selected: Selected,
     /// Kick tab: all 12 slots in compact rows.
     show_all: bool,
+    /// Synth tab: what the display shows.
+    display: DisplayMode,
     /// Kick tab: the last load error or action result.
     message: String,
     /// FX tab: the "+ Add module" choices are showing.
@@ -129,6 +132,7 @@ enum UiEvent {
     SetTab(Tab),
     Select(Selected),
     ToggleShowAll,
+    SetDisplay(DisplayMode),
     /// Load a file into this slot, or the first free one.
     Load(Option<usize>),
     /// A file picked by `Load` was decoded (off the GUI thread) for this slot.
@@ -202,6 +206,7 @@ impl Model for UiData {
             }
             UiEvent::Select(s) => self.selected = *s,
             UiEvent::ToggleShowAll => self.show_all = !self.show_all,
+            UiEvent::SetDisplay(mode) => self.display = *mode,
             UiEvent::Load(slot) => kick_tab::load_into(cx, self, *slot),
             UiEvent::Loaded(slot, result) => kick_tab::loaded(cx, self, *slot, result),
             UiEvent::Remove(slot) => kick_tab::remove(cx, self, *slot),
@@ -328,6 +333,7 @@ pub(crate) fn create(
             tab: Tab::Synth,
             selected: Selected::Synth,
             show_all: false,
+            display: DisplayMode::Waveform,
             message: String::new(),
             fx_adding: false,
             clip_preview: false,
@@ -501,17 +507,51 @@ fn synth_page(cx: &mut Context, params: Arc<KickforgeParams>) {
 fn display(cx: &mut Context, params: Arc<KickforgeParams>) {
     VStack::new(cx, move |cx| {
         HStack::new(cx, |cx| {
-            Label::new(cx, "Waveform").class("chip").class("on");
-            Label::new(cx, "Spectrum")
-                .class("chip")
-                .class("unavailable");
-            Label::new(cx, "Envelopes")
-                .class("chip")
-                .class("unavailable");
+            for (mode, name) in [
+                (DisplayMode::Waveform, "Waveform"),
+                (DisplayMode::Spectrum, "Spectrum"),
+                (DisplayMode::Envelopes, "Envelopes"),
+            ] {
+                Label::new(cx, name)
+                    .class("chip")
+                    .class("button")
+                    .toggle_class("on", UiData::display.map(move |d| *d == mode))
+                    .cursor(CursorIcon::Hand)
+                    .on_press(move |cx| cx.emit(UiEvent::SetDisplay(mode)));
+            }
             Element::new(cx).width(Stretch(1.0));
-            legend(cx, theme::BLUE, "BODY");
-            legend(cx, theme::PURPLE, "RUMBLE");
-            legend(cx, theme::PINK, "PITCH ENV");
+            Binding::new(cx, UiData::display, |cx, mode| {
+                let legends: &[(Rgb, &str)] = match mode.get(cx) {
+                    DisplayMode::Waveform => &[
+                        (theme::BLUE, "KICK"),
+                        (theme::PURPLE, "RUMBLE"),
+                        (theme::PINK, "PITCH ENV"),
+                    ],
+                    DisplayMode::Spectrum => &[
+                        (theme::GREEN, "LIVE"),
+                        (theme::TEXT, "KICK"),
+                        (theme::YELLOW, "CLICK"),
+                        (theme::BLUE, "BODY"),
+                        (theme::PURPLE, "RUMBLE"),
+                        (theme::PINK, "PITCH"),
+                    ],
+                    DisplayMode::Envelopes => &[
+                        (theme::TEXT, "KICK"),
+                        (theme::YELLOW, "CLICK"),
+                        (theme::BLUE, "BODY"),
+                        (theme::PURPLE, "RUMBLE"),
+                        (theme::PINK, "PITCH ENV"),
+                    ],
+                };
+                HStack::new(cx, |cx| {
+                    for &(color, text) in legends {
+                        legend(cx, color, text);
+                    }
+                })
+                .width(Auto)
+                .child_top(Stretch(1.0))
+                .child_bottom(Stretch(1.0));
+            });
             Label::new(
                 cx,
                 UiData::params.map(|p| {
@@ -530,35 +570,54 @@ fn display(cx: &mut Context, params: Arc<KickforgeParams>) {
         .child_top(Stretch(1.0))
         .child_bottom(Stretch(1.0));
 
-        Waveform::new(cx, params.clone(), |cx| cx.emit(UiEvent::Hit))
-            .tooltip(|cx| {
-                Label::new(cx, "Click to play the kick");
-            })
-            .width(Stretch(1.0))
-            .height(Stretch(1.0));
-
-        // Time axis: 0, then six equal divisions of the window.
-        HStack::new(cx, |cx| {
-            for i in 0..=6 {
-                if i > 0 {
-                    Element::new(cx).width(Stretch(1.0));
-                }
-                Label::new(
-                    cx,
-                    UiData::params.map(move |p| {
-                        let ms =
-                            waveform::window_seconds(p.decay_ms.value()) * 1000.0 * i as f32 / 6.0;
-                        if i == 0 {
-                            "0 ms".to_string()
-                        } else {
-                            format!("{ms:.0}")
-                        }
-                    }),
-                )
-                .class("meta");
+        let shown = params.clone();
+        Binding::new(cx, UiData::display, move |cx, mode| {
+            let mode = mode.get(cx);
+            let shared = UiData::shared.get(cx);
+            let view = Waveform::new(cx, shown.clone(), shared, mode, |cx| cx.emit(UiEvent::Hit))
+                .tooltip(|cx| {
+                    Label::new(cx, "Click to play the kick");
+                })
+                .width(Stretch(1.0))
+                .height(Stretch(1.0));
+            if mode == DisplayMode::Spectrum {
+                // The live analyser redraws whenever audio has been processed.
+                view.bind(UiData::shared.map(|s| s.scope.written()), |mut h, _| {
+                    h.needs_redraw()
+                });
             }
-        })
-        .height(Pixels(16.0));
+        });
+
+        // Axis: time (0, then six equal divisions of the window) or frequency (half decades).
+        Binding::new(cx, UiData::display, |cx, mode| {
+            let spectrum = mode.get(cx) == DisplayMode::Spectrum;
+            HStack::new(cx, move |cx| {
+                for i in 0..=6 {
+                    if i > 0 {
+                        Element::new(cx).width(Stretch(1.0));
+                    }
+                    if spectrum {
+                        Label::new(cx, waveform::SPECTRUM_LABELS[i]).class("meta");
+                        continue;
+                    }
+                    Label::new(
+                        cx,
+                        UiData::params.map(move |p| {
+                            let ms =
+                                waveform::window_seconds(p.decay_ms.value()) * 1000.0 * i as f32
+                                    / 6.0;
+                            if i == 0 {
+                                "0 ms".to_string()
+                            } else {
+                                format!("{ms:.0}")
+                            }
+                        }),
+                    )
+                    .class("meta");
+                }
+            })
+            .height(Pixels(16.0));
+        });
     })
     .class("panel")
     .width(Stretch(1.0))
