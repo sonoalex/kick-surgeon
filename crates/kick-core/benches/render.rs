@@ -2,7 +2,9 @@
 //! Budget (PLAN.md): a full kick renders in well under 50 ms.
 
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
-use kick_core::{render_kick_parts, KickPatch, KickVoice, Sample};
+use kick_core::{
+    render_kick, render_kick_parts, FxChain, FxSettings, KickPatch, KickVoice, Sample,
+};
 
 /// A 0.6 s stereo test sample (decaying sine), as a loaded file would be.
 fn test_sample() -> Sample {
@@ -65,5 +67,50 @@ fn playback(c: &mut Criterion) {
     }
 }
 
-criterion_group!(benches, render, playback);
+fn fx(c: &mut Criterion) {
+    let sr = 48_000.0;
+    let kick = render_kick(&KickPatch::default(), sr);
+    let (l, r) = (&kick.left[..512], &kick.right[..512]);
+    for (name, os) in [("all modules, clip 4x", 4), ("all modules, clip 8x", 8)] {
+        let mut s = FxSettings::default();
+        for m in kick_core::Module::ALL {
+            s.set_module_on(m, true);
+        }
+        s.clip.oversample = os;
+        let mut chain = FxChain::new(sr);
+        chain.configure(&s);
+        c.bench_function(&format!("fx 512 samples, {name}"), |b| {
+            b.iter(|| {
+                let mut acc = 0.0;
+                for (&a, &b) in l.iter().zip(r) {
+                    acc += chain.process(a, b).0;
+                }
+                black_box(acc)
+            })
+        });
+    }
+}
+
+fn fx_each(c: &mut Criterion) {
+    let sr = 48_000.0;
+    let kick = render_kick(&KickPatch::default(), sr);
+    let (l, r) = (&kick.left[..512], &kick.right[..512]);
+    for m in kick_core::Module::ALL {
+        let mut s = FxSettings::default();
+        s.set_module_on(m, true);
+        let mut chain = FxChain::new(sr);
+        chain.configure(&s);
+        c.bench_function(&format!("fxeach {}", m.name()), |b| {
+            b.iter(|| {
+                let mut acc = 0.0;
+                for (&a, &b) in l.iter().zip(r) {
+                    acc += chain.process(a, b).0;
+                }
+                black_box(acc)
+            })
+        });
+    }
+}
+
+criterion_group!(benches, render, playback, fx, fx_each);
 criterion_main!(benches);

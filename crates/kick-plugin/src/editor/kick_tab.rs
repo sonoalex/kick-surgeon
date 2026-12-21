@@ -2,7 +2,7 @@
 //! for the selected slot, and the summed kick.
 
 use kick_core::sampler::{add_sample_layer, best_alignment};
-use kick_core::{load_sample, render_kick, KickPatch};
+use kick_core::{load_sample, render_kick, KickPatch, SampleRef};
 use nih_plug::prelude::{util, BoolParam, EnumParam, FloatParam, Params};
 use nih_plug_vizia::vizia::prelude::*;
 use nih_plug_vizia::widgets::{ParamEvent, ParamSlider, RawParamEvent};
@@ -92,17 +92,80 @@ pub fn load_into(cx: &mut EventContext, data: &mut UiData, slot: Option<usize>) 
         data.message = "All 12 slots are in use: remove a sample first.".into();
         return;
     };
-    let Some(path) = rfd::FileDialog::new()
-        .set_title("Load a sample into the kick")
-        .add_filter("Audio", &["wav", "wave", "flac", "mp3"])
-        .pick_file()
-    else {
-        return;
-    };
-    let sample = match load_sample(&path) {
-        Ok(s) => s,
+    data.message = String::new();
+
+    // The dialog must not run a nested event loop inside this handler: baseview's window is
+    // borrowed while it handles the click, and a modal loop that re-enters it panics. On
+    // macOS the async dialog opens as a sheet and returns at once; elsewhere the dialog runs
+    // on its own thread. The file is decoded off the GUI thread and comes back as an event.
+    #[cfg(target_os = "macos")]
+    {
+        let dialog = file_dialog().pick_file();
+        cx.spawn(move |proxy| {
+            if let Some(file) = block_on(dialog) {
+                let _ = proxy.emit(UiEvent::Loaded(target, decode(file.path())));
+            }
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    cx.spawn(move |proxy| {
+        let dialog = rfd::FileDialog::new()
+            .set_title(DIALOG_TITLE)
+            .add_filter("Audio", AUDIO_EXTENSIONS);
+        if let Some(path) = dialog.pick_file() {
+            let _ = proxy.emit(UiEvent::Loaded(target, decode(&path)));
+        }
+    });
+}
+
+const DIALOG_TITLE: &str = "Load a sample into the kick";
+const AUDIO_EXTENSIONS: &[&str] = &["wav", "wave", "flac", "mp3"];
+
+#[cfg(target_os = "macos")]
+fn file_dialog() -> rfd::AsyncFileDialog {
+    rfd::AsyncFileDialog::new()
+        .set_title(DIALOG_TITLE)
+        .add_filter("Audio", AUDIO_EXTENSIONS)
+}
+
+fn decode(path: &std::path::Path) -> Result<SampleRef, String> {
+    load_sample(path).map(SampleRef::from)
+}
+
+/// Waits for a future on the current thread (the dialog's completion wakes it).
+#[cfg(target_os = "macos")]
+fn block_on<F: std::future::Future>(future: F) -> F::Output {
+    use std::sync::Arc;
+    use std::task::{Context, Poll, Wake, Waker};
+    struct Unpark(std::thread::Thread);
+    impl Wake for Unpark {
+        fn wake(self: Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
+    let mut cx = Context::from_waker(&waker);
+    let mut future = std::pin::pin!(future);
+    loop {
+        match future.as_mut().poll(&mut cx) {
+            Poll::Ready(v) => return v,
+            Poll::Pending => std::thread::park(),
+        }
+    }
+}
+
+/// Puts a decoded sample (from [`load_into`]) into its slot, with fresh slot settings.
+pub fn loaded(
+    cx: &mut EventContext,
+    data: &mut UiData,
+    target: usize,
+    result: &Result<SampleRef, String>,
+) {
+    let params = data.params.clone();
+    let sample = match result {
+        Ok(s) => s.clone(),
         Err(e) => {
-            data.message = e;
+            data.message = e.clone();
             return;
         }
     };
@@ -112,7 +175,7 @@ pub fn load_into(cx: &mut EventContext, data: &mut UiData, slot: Option<usize>) 
         .samples
         .write()
         .unwrap_or_else(|e| e.into_inner())
-        .slots[target] = Some(sample.into());
+        .slots[target] = Some(sample);
 
     // Fresh settings for the new sample: one undo step per parameter in most hosts.
     for (_, ptr, _) in params.slots[target].param_map() {

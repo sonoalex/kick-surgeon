@@ -18,6 +18,7 @@ use nih_plug_vizia::ViziaState;
 use std::sync::{Arc, RwLock};
 
 use crate::editor;
+use crate::fx_params::FxParams;
 use crate::samples::SampleBank;
 
 /// Fade shape, as shown in the inspector.
@@ -319,6 +320,9 @@ pub struct KickforgeParams {
     pub samples: Arc<RwLock<SampleBank>>,
 
     // ---- playback
+    /// FX tab: the effect chain on the summed kick.
+    #[nested(group = "FX")]
+    pub fx: FxParams,
     /// The synth layers follow the played MIDI note (Body panel's "Key track"; the root is the
     /// body's end pitch). Sample slots have their own Key Follow.
     #[id = "key_follow"]
@@ -402,7 +406,7 @@ impl KickforgeParams {
     }
 }
 
-fn signed(digits: usize) -> Arc<dyn Fn(f32) -> String + Send + Sync> {
+pub(crate) fn signed(digits: usize) -> Arc<dyn Fn(f32) -> String + Send + Sync> {
     Arc::new(move |v| {
         let v = if v.abs() < 0.5 * 10f32.powi(-(digits as i32)) {
             0.0
@@ -415,7 +419,7 @@ fn signed(digits: usize) -> Arc<dyn Fn(f32) -> String + Send + Sync> {
 
 type StringToValue = Arc<dyn Fn(&str) -> Option<f32> + Send + Sync>;
 
-fn strip_unit(unit: &'static str) -> StringToValue {
+pub(crate) fn strip_unit(unit: &'static str) -> StringToValue {
     Arc::new(move |s| {
         s.trim()
             .trim_end_matches(unit)
@@ -427,7 +431,13 @@ fn strip_unit(unit: &'static str) -> StringToValue {
 }
 
 /// A frequency that switches off at one end of its range ("Off" at or past `off`).
-fn switchable_hz(name: &str, default: f32, min: f32, max: f32, off_at_min: bool) -> FloatParam {
+pub(crate) fn switchable_hz(
+    name: &str,
+    default: f32,
+    min: f32,
+    max: f32,
+    off_at_min: bool,
+) -> FloatParam {
     let off = if off_at_min { min } else { max };
     // Anything displayed as the off frequency is off, so text round-trips.
     let is_off = move |v: f32| {
@@ -503,19 +513,19 @@ fn gain_range(min_db: f32, max_db: f32) -> FloatRange {
     }
 }
 
-fn hz(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
+pub(crate) fn hz(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, hz_range(min, max))
         .with_unit(" Hz")
         .with_value_to_string(formatters::v2s_f32_rounded(1))
 }
 
-fn ms(name: &str, default: f32, min: f32, max: f32, digits: usize) -> FloatParam {
+pub(crate) fn ms(name: &str, default: f32, min: f32, max: f32, digits: usize) -> FloatParam {
     FloatParam::new(name, default, ms_range(min, max))
         .with_unit(" ms")
         .with_value_to_string(formatters::v2s_f32_rounded(digits))
 }
 
-fn percent(name: &str, default: f32) -> FloatParam {
+pub(crate) fn percent(name: &str, default: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
         .with_unit("%")
         .with_value_to_string(formatters::v2s_f32_percentage(0))
@@ -632,6 +642,7 @@ impl Default for KickforgeParams {
             auto_gain: BoolParam::new("Auto Gain", true),
             samples: Arc::new(RwLock::new(SampleBank::default())),
 
+            fx: FxParams::default(),
             key_follow: BoolParam::new("Key Follow", false),
             velocity_sens: percent("Velocity", 0.5),
             output_gain: decibels("Output", -3.0, -30.0, 6.0)

@@ -25,6 +25,7 @@ pub const PINK: Rgb = (0xff, 0x45, 0x6d);
 pub const YELLOW: Rgb = (0xf9, 0xc4, 0x33);
 pub const GREEN: Rgb = (0x2e, 0xe7, 0x8d);
 pub const CYAN: Rgb = (0x1f, 0xcf, 0xed);
+pub const ORANGE: Rgb = (0xff, 0x8a, 0x3d);
 
 pub fn css((r, g, b): Rgb) -> Color {
     Color::rgb(r, g, b)

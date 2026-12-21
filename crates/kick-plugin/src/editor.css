@@ -583,3 +583,155 @@ param-slider.fade-slider label {
     font-size: 11;
     color: #ededed;
 }
+
+/* ---- FX tab */
+
+.fx-chain {
+    height: 56px;
+    child-top: 1s;
+    child-bottom: 1s;
+    child-left: 16px;
+    child-right: 16px;
+}
+
+.root .chain-chip {
+    width: auto;
+    height: 32px;
+    border-radius: 16px;
+    background-color: #28282c;
+    font-size: 12;
+    font-weight: 500;
+    child-left: 12px;
+    child-right: 12px;
+    child-top: 1s;
+    child-bottom: 1s;
+    col-between: 6px;
+}
+
+.root .chain-chip:hover {
+    background-color: #3a3a40;
+}
+
+.root .chain-chip.off {
+    opacity: 0.4;
+}
+
+.root .chain-chip.add {
+    border-width: 1px;
+    border-color: #55555c;
+    background-color: #1a1a1d;
+}
+
+.chain-chip .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+}
+
+.root .chain-arrow {
+    width: auto;
+    color: #55555c;
+    font-size: 13;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.root .add-module {
+    width: auto;
+    height: 32px;
+    border-radius: 16px;
+    background-color: #ededed;
+    color: #141416;
+    font-size: 12;
+    font-weight: 500;
+    child-left: 14px;
+    child-right: 14px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.root .add-module.open {
+    background-color: #a3a3a8;
+}
+
+.fx-card {
+    width: 1s;
+    height: 1s;
+}
+
+.fx-card.empty {
+    border-width: 1px;
+    border-color: #303035;
+    background-color: #141416;
+}
+
+.root .card-num {
+    width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    background-color: #28282c;
+    font-size: 11;
+    child-space: 1s;
+}
+
+.root .mini-button {
+    width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    color: #a3a3a8;
+    font-size: 13;
+    child-space: 1s;
+}
+
+.root .mini-button:hover {
+    background-color: #28282c;
+    color: #ededed;
+}
+
+.fx-curve {
+    height: 56px;
+    border-radius: 10px;
+    background-color: #28282c;
+}
+
+.fx-output-bar {
+    height: 108px;
+    child-top: 10px;
+    child-bottom: 10px;
+    child-left: 16px;
+    child-right: 16px;
+}
+
+/* Drag to reorder: the dragged module is dimmed, the place under the mouse is outlined. */
+.root .chain-chip.dragging,
+.fx-card.dragging {
+    opacity: 0.5;
+}
+
+.root .chain-chip.drop-target:hover,
+.fx-card.drop-target:hover {
+    border-width: 1px;
+    border-color: #ededed;
+}
+
+.fx-card.filler {
+    background-color: transparent;
+}
+
+.root .os-chip {
+    width: auto;
+    height: 18px;
+    border-radius: 9px;
+    background-color: #28282c;
+    color: #a3a3a8;
+    font-size: 10;
+    child-left: 7px;
+    child-right: 7px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.root .os-chip:hover {
+    background-color: #3a3a40;
+    color: #ededed;
+}

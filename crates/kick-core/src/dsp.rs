@@ -13,6 +13,19 @@ pub fn drive(x: f32, amount: f32) -> f32 {
     (x * gain).tanh() / gain.tanh()
 }
 
+/// Tanh by a [7/6] Padé approximant: within 1e-4 of `tanh` (−80 dB) and faster. Used
+/// at oversampled rates in the FX chain.
+#[inline]
+pub fn fast_tanh(x: f32) -> f32 {
+    // Past this the approximant reaches 1 (and would overshoot).
+    const LIMIT: f32 = 4.97;
+    let x = x.clamp(-LIMIT, LIMIT);
+    let x2 = x * x;
+    let num = x * (135_135.0 + x2 * (17_325.0 + x2 * (378.0 + x2)));
+    let den = 135_135.0 + x2 * (62_370.0 + x2 * (3_150.0 + x2 * 28.0));
+    num / den
+}
+
 pub fn db_to_gain(db: f32) -> f32 {
     10f32.powf(db / 20.0)
 }
@@ -122,6 +135,14 @@ impl Noise {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fast_tanh_is_close() {
+        for i in -2000..=2000 {
+            let x = i as f32 * 0.005;
+            assert!((fast_tanh(x) - x.tanh()).abs() < 1e-4, "{x}");
+        }
+    }
 
     const SR: f32 = 48_000.0;
 

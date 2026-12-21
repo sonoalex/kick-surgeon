@@ -6,10 +6,15 @@
 //! buffer at the next hit. Each render allocates new buffers on the render thread; the old
 //! ones are dropped there too (the triple buffer hands the audio thread a buffer to read and
 //! never makes it free one), so the audio thread never allocates or frees.
+//!
+//! It also keeps the FX tab's Output view up to date ([`FxPreview`]): the kick before and
+//! after the chain. That runs after the kick is published, and when only FX settings change.
 
-use kick_core::{render_kick_parts, KickParts, KickPatch, Parts};
+use kick_core::{
+    apply_fx, loudness_lufs, render_kick_parts, FxSettings, KickParts, KickPatch, Parts,
+};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use triple_buffer::{triple_buffer, Output};
@@ -39,9 +44,40 @@ impl KickBuffer {
     }
 }
 
+/// The kick before and after the FX chain, for the FX tab's Output view.
+#[derive(Default)]
+pub struct FxPreview {
+    /// Mid (L+R)/2 signals at the render's sample rate.
+    pub before: Vec<f32>,
+    pub after: Vec<f32>,
+    pub before_peak: f32,
+    /// Peak of either channel after the chain (linear).
+    pub after_peak: f32,
+    pub after_lufs: f32,
+    pub sample_rate: f32,
+}
+
+impl FxPreview {
+    fn compute(parts: &KickParts, fx: &FxSettings, sample_rate: f32) -> Self {
+        let before = parts.sum();
+        let mut after = before.clone();
+        apply_fx(fx, sample_rate, &mut after);
+        Self {
+            before_peak: before.peak(),
+            after_peak: after.peak(),
+            after_lufs: loudness_lufs(&after, sample_rate),
+            before: before.mid(),
+            after: after.mid(),
+            sample_rate,
+        }
+    }
+}
+
 /// Render statistics, for the editor and for tests.
 #[derive(Default)]
 pub struct RenderStats {
+    /// The FX tab's Output view; replaced (not edited) by the render thread.
+    pub fx_preview: Mutex<Arc<FxPreview>>,
     pub renders: AtomicU32,
     /// Duration of the last render, in microseconds.
     pub last_render_us: AtomicU32,
@@ -52,6 +88,22 @@ pub struct RenderStats {
 }
 
 impl RenderStats {
+    pub fn fx_preview(&self) -> Arc<FxPreview> {
+        self.fx_preview
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    fn set_fx_preview(&self, preview: FxPreview) {
+        let old = std::mem::replace(
+            &mut *self.fx_preview.lock().unwrap_or_else(|e| e.into_inner()),
+            Arc::new(preview),
+        );
+        // Freed here, outside the lock.
+        drop(old);
+    }
+
     pub fn kick_peak(&self) -> f32 {
         f32::from_bits(self.kick_peak_bits.load(Ordering::Relaxed))
     }
@@ -77,16 +129,20 @@ impl RenderThread {
     /// Renders the current patch synchronously (so a kick is ready before the first note),
     /// then starts the thread. Returns the reading end of the buffer for the audio thread.
     ///
-    /// `patch` returns the current patch; the plugin passes `move || params.patch()`.
+    /// `inputs` returns the current patch and FX settings; the plugin passes
+    /// `move || (params.patch(), params.fx.settings())`.
     pub fn start(
-        mut patch: impl FnMut() -> KickPatch + Send + 'static,
+        mut inputs: impl FnMut() -> (KickPatch, FxSettings) + Send + 'static,
         stats: Arc<RenderStats>,
         sample_rate: f32,
     ) -> (Self, Output<KickBuffer>) {
         let mut first = KickBuffer::default();
-        let mut last_patch = patch();
+        let (mut last_patch, mut last_fx) = inputs();
         first.render(&last_patch, sample_rate);
         stats.record(&first, sample_rate);
+        stats.set_fx_preview(FxPreview::compute(&first.parts, &last_fx, sample_rate));
+        // The newest kick, for FX previews when only the FX change.
+        let mut last_parts = first.parts.clone();
 
         let (mut input, output) = triple_buffer(&first);
         let stop = Arc::new(AtomicBool::new(false));
@@ -98,19 +154,26 @@ impl RenderThread {
                 move || {
                     while !stop.load(Ordering::Acquire) {
                         std::thread::sleep(POLL_INTERVAL);
-                        let current = patch();
-                        if current == last_patch {
+                        let (current, fx) = inputs();
+                        let patch_changed = current != last_patch;
+                        if !patch_changed && fx == last_fx {
                             continue;
                         }
-                        let started = Instant::now();
-                        input.input_buffer_mut().render(&current, sample_rate);
-                        stats.record(input.input_buffer_mut(), sample_rate);
-                        input.publish();
-                        last_patch = current;
-                        stats.last_render_us.store(
-                            started.elapsed().as_micros().min(u32::MAX as u128) as u32,
-                            Ordering::Relaxed,
-                        );
+                        if patch_changed {
+                            let started = Instant::now();
+                            input.input_buffer_mut().render(&current, sample_rate);
+                            stats.record(input.input_buffer_mut(), sample_rate);
+                            // Before `publish`, which swaps in an unrelated buffer.
+                            last_parts = input.input_buffer_mut().parts.clone();
+                            input.publish();
+                            last_patch = current;
+                            stats.last_render_us.store(
+                                started.elapsed().as_micros().min(u32::MAX as u128) as u32,
+                                Ordering::Relaxed,
+                            );
+                        }
+                        stats.set_fx_preview(FxPreview::compute(&last_parts, &fx, sample_rate));
+                        last_fx = fx;
                     }
                 }
             })
@@ -147,8 +210,11 @@ mod tests {
     fn start(patch: KickPatch) -> (RenderThread, Output<KickBuffer>, Arc<Mutex<KickPatch>>) {
         let shared = Arc::new(Mutex::new(patch));
         let source = shared.clone();
-        let (thread, output) =
-            RenderThread::start(move || source.lock().unwrap().clone(), Arc::default(), SR);
+        let (thread, output) = RenderThread::start(
+            move || (source.lock().unwrap().clone(), FxSettings::default()),
+            Arc::default(),
+            SR,
+        );
         (thread, output, shared)
     }
 
@@ -200,6 +266,47 @@ mod tests {
         assert_eq!(buffer.patch, changed);
         assert_eq!(buffer.parts.sum(), render_kick(&changed, SR));
         assert!(latency < Duration::from_millis(250), "took {latency:?}");
+    }
+
+    #[test]
+    fn fx_preview_matches_the_chain_and_playback() {
+        let mut fx = FxSettings::default();
+        fx.drive.on = true;
+        fx.clip.on = true;
+        fx.glue.on = true;
+        let patch = KickPatch::default();
+        let stats: Arc<RenderStats> = Arc::default();
+        let (_thread, mut output) = RenderThread::start(
+            {
+                let patch = patch.clone();
+                move || (patch.clone(), fx)
+            },
+            stats.clone(),
+            SR,
+        );
+        let preview = stats.fx_preview();
+        let mut after = render_kick(&patch, SR);
+        apply_fx(&fx, SR, &mut after);
+        assert_eq!(preview.after, after.mid());
+        assert!(preview.after_lufs.is_finite());
+
+        // Playback: voice, then the chain from a reset, as the plugin does for a hit.
+        let kick = output.read().parts();
+        let mut voice = KickVoice::new(SR);
+        let mut chain = kick_core::FxChain::new(SR);
+        chain.configure(&fx);
+        chain.reset();
+        voice.trigger(kick, 1.0, 1.0);
+        let played: Vec<(f32, f32)> = (0..kick.len())
+            .map(|_| {
+                let (l, r) = voice.next_sample(kick);
+                chain.process(l, r)
+            })
+            .collect();
+        assert!(played
+            .iter()
+            .zip(after.left.iter().zip(&after.right))
+            .all(|(&(l, r), (&a, &b))| l == a && r == b));
     }
 
     #[test]

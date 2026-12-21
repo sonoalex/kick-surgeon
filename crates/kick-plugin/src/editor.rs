@@ -1,8 +1,8 @@
 //! Kickforge editor (vizia), following the dark UI mockup: header, three tabs
 //! (Kick · Synth · FX), kick display, layer mix and one panel per synth layer.
 //!
-//! The Kick and Synth tabs are live. The FX chain (M4), presets and the sample library (M5)
-//! and drag-out (M6) are drawn dimmed with the milestone that brings them.
+//! The Kick, Synth and FX tabs are live. Presets and the sample library (M5) and drag-out
+//! (M6) are drawn dimmed with the milestone that brings them.
 
 use nih_plug::prelude::{util, BoolParam, Editor, Enum, EnumParam, FloatParam, Param};
 use nih_plug_vizia::vizia::prelude::*;
@@ -44,6 +44,7 @@ impl Tab {
     }
 }
 
+mod fx_tab;
 mod kick_tab;
 use kick_tab::Selected;
 
@@ -59,6 +60,12 @@ struct UiData {
     show_all: bool,
     /// Kick tab: the last load error or action result.
     message: String,
+    /// FX tab: the "+ Add module" choices are showing.
+    fx_adding: bool,
+    /// FX tab: mark where the output passes 0 dBFS.
+    clip_preview: bool,
+    /// FX tab: the module being dragged to a new place.
+    fx_drag: Option<kick_core::Module>,
 }
 
 enum UiEvent {
@@ -69,8 +76,23 @@ enum UiEvent {
     ToggleShowAll,
     /// Load a file into this slot, or the first free one.
     Load(Option<usize>),
+    /// A file picked by `Load` was decoded (off the GUI thread) for this slot.
+    Loaded(usize, Result<kick_core::SampleRef, String>),
     Remove(usize),
     PhaseAlign,
+    /// Move the module at this chain place one place earlier (-1) or later (+1).
+    FxMove(usize, i32),
+    FxRemove(usize),
+    FxAdd(kick_core::Module),
+    FxToggleAdding,
+    FxToggleClipPreview,
+    FxCycleDriveOversample,
+    /// The mouse went down on a module's chip or card title: it may be dragged.
+    FxDragStart(kick_core::Module),
+    /// The mouse came up over this place while dragging.
+    FxDrop(usize),
+    /// The mouse came up anywhere: the drag is over.
+    FxDragEnd,
 }
 
 impl Model for UiData {
@@ -85,8 +107,25 @@ impl Model for UiData {
             UiEvent::Select(s) => self.selected = *s,
             UiEvent::ToggleShowAll => self.show_all = !self.show_all,
             UiEvent::Load(slot) => kick_tab::load_into(cx, self, *slot),
+            UiEvent::Loaded(slot, result) => kick_tab::loaded(cx, self, *slot, result),
             UiEvent::Remove(slot) => kick_tab::remove(cx, self, *slot),
             UiEvent::PhaseAlign => kick_tab::phase_align(cx, self),
+            UiEvent::FxMove(place, dir) => fx_tab::move_module(cx, self, *place, *dir),
+            UiEvent::FxRemove(place) => fx_tab::remove_module(cx, self, *place),
+            UiEvent::FxAdd(m) => fx_tab::add_module(cx, self, *m),
+            UiEvent::FxToggleAdding => self.fx_adding = !self.fx_adding,
+            UiEvent::FxToggleClipPreview => self.clip_preview = !self.clip_preview,
+            UiEvent::FxCycleDriveOversample => fx_tab::cycle_drive_oversample(cx, self),
+            UiEvent::FxDragStart(m) => self.fx_drag = Some(*m),
+            UiEvent::FxDrop(place) => fx_tab::drop_module(cx, self, *place),
+            UiEvent::FxDragEnd => self.fx_drag = None,
+        });
+        // A drop target emits `FxDrop` as the mouse-up passes it; this ends the drag after
+        // that (events are handled in order), wherever the mouse came up.
+        event.map(|e: &WindowEvent, _| {
+            if matches!(e, WindowEvent::MouseUp(MouseButton::Left)) && self.fx_drag.is_some() {
+                cx.emit(UiEvent::FxDragEnd);
+            }
         });
     }
 }
@@ -113,6 +152,9 @@ pub(crate) fn create(
             selected: Selected::Synth,
             show_all: false,
             message: String::new(),
+            fx_adding: false,
+            clip_preview: false,
+            fx_drag: None,
         }
         .build(cx);
 
@@ -124,7 +166,7 @@ pub(crate) fn create(
             Binding::new(cx, UiData::tab, move |cx, tab| match tab.get(cx) {
                 Tab::Kick => kick_tab::kick_page(cx, params.clone()),
                 Tab::Synth => synth_page(cx, params.clone()),
-                Tab::Fx => fx_page(cx),
+                Tab::Fx => fx_tab::fx_page(cx, params.clone()),
             });
         })
         .class("root")
@@ -507,23 +549,6 @@ where
     .child_bottom(Stretch(1.0));
 }
 
-fn panel_title(cx: &mut Context, name: &str, color: Rgb, badge: Option<&str>) {
-    HStack::new(cx, |cx| {
-        Element::new(cx)
-            .class("dot")
-            .background_color(theme::css(color));
-        Label::new(cx, name).class("panel-title");
-        Element::new(cx).width(Stretch(1.0));
-        if let Some(badge) = badge {
-            Label::new(cx, badge).class("badge");
-        }
-    })
-    .height(Pixels(24.0))
-    .col_between(Pixels(8.0))
-    .child_top(Stretch(1.0))
-    .child_bottom(Stretch(1.0));
-}
-
 /// Segmented control bound to an enum parameter. `extra` adds dimmed options that a later
 /// milestone brings (shown, not selectable).
 fn enum_segmented<E, F>(cx: &mut Context, param: F, extra: &[(&str, &str)])
@@ -697,53 +722,6 @@ fn to_kick_panel(cx: &mut Context) {
             });
         },
     );
-}
-
-// ---------------------------------------------------------------- kick and FX tabs
-
-fn fx_page(cx: &mut Context) {
-    HStack::new(cx, |cx| {
-        VStack::new(cx, |cx| {
-            panel_title(cx, "Chain", theme::CYAN, Some("M4"));
-            Label::new(
-                cx,
-                "Effect modules on the summed kick, in processing order: drag to reorder, add \
-                 modules, switch each on or off. Each card shows a curve of what it does and \
-                 four knobs. Clip preview plays the kick as it will export.",
-            )
-            .class("soon-text");
-        })
-        .class("panel")
-        .class("unavailable")
-        .width(Stretch(1.0))
-        .row_between(Pixels(12.0));
-
-        VStack::new(cx, |cx| {
-            panel_title(cx, "Output", theme::TEXT, None);
-            HStack::new(cx, |cx| {
-                knob(cx, "Output", |p| &p.output_gain, theme::TEXT_SOFT);
-                knob(cx, "Velocity", |p| &p.velocity_sens, theme::CYAN);
-            })
-            .height(Auto);
-            HStack::new(cx, |cx| {
-                Meter::new(cx, UiData::shared.map(|s| s.peak()))
-                    .width(Pixels(30.0))
-                    .height(Pixels(180.0));
-            })
-            .height(Auto)
-            .child_left(Stretch(1.0))
-            .child_right(Stretch(1.0));
-            Label::new(
-                cx,
-                "Drag knobs up or down · Shift for fine · double-click to reset",
-            )
-            .class("soon-text");
-        })
-        .class("panel")
-        .width(Pixels(340.0))
-        .row_between(Pixels(16.0));
-    })
-    .col_between(Pixels(16.0));
 }
 
 // ---------------------------------------------------------------- helpers

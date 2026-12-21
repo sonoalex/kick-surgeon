@@ -23,6 +23,7 @@ The source of truth for the interface is the design canvas "Kick builder plugin 
 | ✅ | **M1: render engine**: renderer (`render_kick_into`), render thread with lock-free triple buffer, `KickVoice` playback (bit-exact at rate 1, Hermite resampling for key follow, 1.5 ms declick across buffer swaps), Key Follow toggle, `kick-render` on the same path. Render 1–3 ms, playback 0.5 µs per 512 samples; no audio-thread allocations under clap-validator and pluginval |
 | ✅ | **M2: synth layers**: Click (noise/blip, tone, decay, offset, HP, width), Body (sine/tri), Rumble (4-line FDN reverb in Room/Hall/Plate, drive, 24 dB low-pass, ducking), To Kick (level, tilt, low cut, width), layer mix with On/Mute/Solo; stereo render and playback; Synth tab fully wired; display shows the rumble layer. Render 5–10 ms. Not yet: Spectrum/Envelopes views, golden WAVs |
 | ✅ | **M3: Kick tab**: 12 sample slots (WAV/FLAC/MP3 via symphonia, up to 3 s), saved in the plugin state as base64 f32 (state round-trip test); per slot start, trim, length, fades with 4 curves, volume, pitch (varispeed), low/high-pass, drive, width, mute/solo/key/lock as automatable parameters; timeline lanes (move, trim start, length by dragging), inspector with root-note estimate, compact 12-row view, Synth row in the stack, solo across synth and samples; key follow per layer (the render is split into fixed and keyed parts, played at rate 1 and at the note's rate); Phase align (±5 ms cross-correlation against the synth) and Auto gain (−1 dBFS). Full stack renders in 8 ms. Not yet: Stretch, the per-slot dice and Library (M5), file drops from Finder (nih-plug's baseview backend has no drop events), To Kick "Per layer" rows, checking a Live set reload in Live itself |
+| ✅ | **M4: FX tab**: chain of 7 modules (Drive and Clipper oversampled 1–8x with half-band FIRs, EQ, Transient, Filter 12/24 dB with resonance, Glue compressor, look-ahead Limiter) in any order, as automatable parameters (`fx_order_1..7`, a switch and 4 knobs each, plus Drive oversampling); runs on the audio thread after the voice and resets on a hit from silence, so playback = `apply_fx(render)` bit for bit (tested); FX tab with chain bar, cards (curve, knobs, drag-to-reorder on chips and card titles, move/remove/add, bypass), Output strip (before/after, peak, LUFS, clip preview), Output and Velocity knobs; `kick-render --fx-*`. All modules on: ~150 µs per 512 samples (4x clip); Limiter alone 8 µs. Aliasing tests for Drive and Clipper (8x: the 13 kHz fold-back of a clipped 7 kHz sine stays under −50 dB). Also fixed: the sample file dialog crashed the standalone (nested modal loop inside a baseview event); it now opens without blocking and decodes off the GUI thread. Not yet: Drive types (tube/fold), reporting the FX latency (≤ ~4 ms) to the host |
 
 ## 2. The interface (from the mockup)
 
@@ -134,8 +135,8 @@ denormals flushed; the render thread may allocate.
 | ✅ M1 | Render engine | Renderer + render thread, buffer playback voice with declick, key follow, `kick-render` on the same path | Hit in Live = exported WAV (bit-exact); automation updates the next hit; no allocations on the audio thread |
 | ✅ M2 | Synth layers | Click, Rumble, Body options (tri, key track), To Kick, layer mix (faders, mute, solo), Spectrum/Envelopes views | Synth tab fully live; golden tests for each layer |
 | ✅ M3 | Kick tab | 12 sample slots, file loading, timeline (move, trim, fades), inspector, compact 12-row view, phase align, auto gain, summed-kick view | A kick built from samples + synth layer; state (with samples) survives a Live set reload |
-| **M4** | **FX tab** | Module chain with reorder and add, the first 7 modules, before/after view, clip preview | FX in the render; no aliasing above threshold |
-| M5 | Presets & library | Preset browser, A/B, randomise with locks, sample library panel (search, categories, favourites, preview), factory presets and samples | 30+ factory presets; drag from library to slot |
+| ✅ M4 | FX tab | Module chain with reorder and add, the first 7 modules, before/after view, clip preview | FX in the render; no aliasing above threshold |
+| **M5** | **Presets & library** | Preset browser, A/B, randomise with locks, sample library panel (search, categories, favourites, preview), factory presets and samples | 30+ factory presets; drag from library to slot |
 | M6 | Export & AU | **Drag kick to DAW** (WAV drag-out), AUv2 via clap-wrapper, nih-plug CLAP fixes | Drag into Live's Drum Rack works; `auval` passes |
 | M7 | Release | Signed, notarized macOS build, Windows build, docs | v1.0 on GitHub Releases |
 
@@ -215,7 +216,7 @@ System Folders* and **Rescan**.
 - **GPL-3.0** because of nih-plug's VST3 bindings.
 
 ## 9. Next step
-**M4: FX tab.** The effect chain on the summed kick (reorderable modules with on/off, a curve
-and four knobs each, clip preview), applied in the render so the export still matches. Left
-over: Spectrum and Envelopes views (M2), Stretch and Per-layer rows (M3). The drag-and-drop
-spike (section 8) is still the biggest open risk.
+**M5: presets and library.** Preset browser with A/B and randomise (respecting Lock), the
+sample library panel, factory presets and samples. Left over: Spectrum and Envelopes views
+(M2), Stretch and Per-layer rows (M3). The drag-and-drop spike (section 8) is still the
+biggest open risk.

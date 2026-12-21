@@ -2,10 +2,11 @@
 
 Open-source techno kick builder, written in Rust. Builds as **VST3** and **CLAP**.
 
-> Status: **M3** (Kick tab). Synth layers (Click, Body, Rumble, To Kick) plus up to 12 sample
-> layers on a timeline, with key follow per layer, phase align and auto gain. The stereo kick
-> is rendered on a background thread and played back on each MIDI note, so what you hear is
-> exactly what you export. The FX tab, presets and drag-out come next. See [PLAN.md](PLAN.md).
+> Status: **M4** (FX tab). Synth layers (Click, Body, Rumble, To Kick), up to 12 sample layers
+> on a timeline, and an effect chain on the summed kick (Drive, EQ, Transient, Filter, Glue,
+> Clipper, Limiter). The stereo kick is rendered on a background thread and played back on each MIDI
+> note through the chain, so what you hear is exactly what you export. Presets, the sample
+> library and drag-out come next. See [PLAN.md](PLAN.md).
 
 ## Build
 
@@ -54,6 +55,35 @@ target/release/kick-render --out demo-samples/punch.wav --start 900 --end 95 --s
 Dragging files from Finder onto the window does not work yet: nih-plug's window backend does not
 pass file drops to the editor.
 
+## FX tab: effects on the summed kick
+
+Seven modules, each with an on/off switch, a curve of what it does and four knobs:
+
+| Module | Knobs | Curve |
+|---|---|---|
+| Drive | Drive, Tone (low-pass after it), Mix, Out; oversampling chip (1x–8x, default 2x) in the title | Transfer curve |
+| EQ | Low (shelf at 80 Hz), Low-mid (bell), Freq, High (shelf at 8 kHz) | Frequency response |
+| Transient | Attack, Sustain, Speed, Mix | Envelope of a test kick before and after |
+| Filter | Low cut, Slope (12/24 dB), High cut, Res | Frequency response |
+| Glue | Threshold, Ratio, Attack, Release (compressor, soft knee) | Input/output level |
+| Clipper | Ceiling, Knee, Oversample (1x–8x), Gain | Waveform before and after |
+| Limiter | Gain, Ceiling, Lookahead (0–3 ms), Release | Input/output level |
+
+The chain bar shows the order; click a module there to bypass it. Drag a chip, or a card by
+its title bar, onto another chip or card to move it to that place; on each card, ‹ › also move
+it earlier or later, and × takes it out (its settings stay); **+ Add module** puts it back at
+the end. The Limiter is a stereo-linked look-ahead peak limiter: its output never passes the
+ceiling, and the look-ahead (like the oversampling) delays the kick slightly, the same in
+playback and export. The Output strip compares the kick before (grey) and after (white) the chain, with its
+peak and loudness (LUFS, ungated, for a single hit); **Before / After** switches the whole
+chain, and **Clip preview** marks in red where the output passes 0 dBFS. Every module starts
+bypassed, so a new instance sounds like the Synth and Kick tabs alone.
+
+The chain runs on the audio thread after the voice (so it also shapes the key-followed
+layers), and starts from a clean state on each hit from silence, exactly as the export does.
+FX knobs act immediately. All seven modules on, with the Clipper at 4x, cost about 1.4 % of one
+core at 48 kHz while a kick sounds; the chain stops half a second after the hit ends.
+
 ## Listen without a DAW (render to WAV)
 
 ```sh
@@ -61,6 +91,7 @@ cargo run -p kick-render --release -- --out loop.wav --bpm 130 --bars 2 && afpla
 cargo run -p kick-render --release -- --start 300 --end 50 --sweep 40 --decay 400 --drive 0.6 --out kick.wav
 cargo run -p kick-render --release -- --no-rumble --click-level -12 --out dry.wav
 cargo run -p kick-render --release -- --sample punch.wav --sample sub.wav --auto-gain --out stack.wav
+cargo run -p kick-render --release -- --fx-drive 0.5 --fx-glue -20 --fx-clip 6 --fx-limit 3 --out hot.wav
 cargo run -p kick-render --release -- --help
 ```
 
@@ -79,7 +110,7 @@ cargo run -p kick-render --release -- --help
 ## Parameters
 
 Render parameters change the kick from the **next hit** on (a full kick renders in 5–16 ms).
-Key Follow, Velocity and Output act immediately. Each layer also has On, Mute and Solo.
+Key Follow, FX, Velocity and Output act immediately. Each layer also has On, Mute and Solo.
 
 | Section | Parameter | Range | What it does |
 |---|---|---|---|
@@ -123,6 +154,15 @@ Key Follow, Velocity and Output act immediately. Each layer also has On, Mute an
 | | Low-pass / High-pass | Off–20 kHz / Off–2 kHz | 12 dB/oct filters |
 | | Drive, Width | 0–100 %, Mono–200 % | Saturation and stereo width |
 | | Mute, Solo, Key Follow, Lock | on/off | Row buttons |
+| FX | FX (Before/After) | on/off | The whole chain |
+| | Place 1–7 | Empty or a module | Chain order |
+| | Drive: Drive, Tone, Mix, Out, Oversample | 0–100 %, 200 Hz–20 kHz, 0–100 %, ±12 dB, 1x–8x | Saturation |
+| | EQ: Low, Low-mid, Freq, High | ±12 dB, ±12 dB, 100 Hz–2 kHz, ±12 dB | Shelves and a bell |
+| | Transient: Attack, Sustain, Speed, Mix | ±12 dB, ±12 dB, 1–50 ms, 0–100 % | Attack and body shaping |
+| | Filter: Low cut, Slope, High cut, Res | Off–500 Hz, 12/24 dB, 1 kHz–Off, 0.5–4 | High-pass and low-pass |
+| | Glue: Threshold, Ratio, Attack, Release | −40–0 dB, 1–20:1, 0.1–100 ms, 10–1000 ms | Compressor |
+| | Clipper: Ceiling, Knee, Oversample, Gain | −12–0 dB, 0–100 %, 1x–8x, 0–24 dB | Soft or hard clip |
+| | Limiter: Gain, Ceiling, Lookahead, Release | 0–24 dB, −12–0 dB, 0–3 ms, 5–500 ms | Peak limiter |
 | Output | Velocity | 0–100 % | How much note velocity changes the level |
 | | Output | −30 to +6 dB | Output gain |
 

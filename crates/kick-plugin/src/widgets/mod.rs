@@ -2,6 +2,7 @@
 
 pub mod draw;
 pub mod fader;
+pub mod fx_views;
 pub mod kick_view;
 pub mod knob;
 pub mod lane;

@@ -9,7 +9,9 @@
 //!
 //! Defaults match the plugin's defaults (the Synth tab as in the mockup).
 
-use kick_core::{db_to_gain, load_sample, render_kick_parts, KickPatch, KickVoice, SLOTS};
+use kick_core::{
+    db_to_gain, load_sample, render_kick_parts, FxChain, FxSettings, KickPatch, KickVoice, SLOTS,
+};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
@@ -29,6 +31,10 @@ Options:
   --rumble-decay <s> rumble reverb time (default: 1.8)
   --sample <file>    add a WAV/FLAC/MP3 to the stack at 0 ms (repeat for more, up to 12)
   --auto-gain        normalise the kick's peak to -1 dBFS
+  --fx-drive <0..1>  FX tab: Drive module on, with this amount
+  --fx-glue <db>     FX tab: Glue (compressor) on, with this threshold
+  --fx-clip <db>     FX tab: Clipper on, with this input gain (ceiling -0.3 dB)
+  --fx-limit <db>    FX tab: Limiter on, with this input gain (ceiling -0.3 dB)
   --no-click         mute the click layer
   --no-rumble        mute the rumble layer
   --gain <db>        output gain (default: -3)
@@ -40,6 +46,7 @@ struct Options {
     out: String,
     sample_rate: u32,
     patch: KickPatch,
+    fx: FxSettings,
     gain_db: f32,
     bpm: Option<f32>,
     bars: u32,
@@ -50,6 +57,7 @@ fn parse() -> Result<Options, String> {
         out: "kick.wav".into(),
         sample_rate: 48_000,
         patch: KickPatch::default(),
+        fx: FxSettings::default(),
         gain_db: -3.0,
         bpm: None,
         bars: 2,
@@ -94,6 +102,22 @@ fn parse() -> Result<Options, String> {
             "--rumble-send" => o.patch.rumble.send = num()?.clamp(0.0, 1.0),
             "--rumble-decay" => o.patch.rumble.decay_s = num()?.max(0.05),
             "--gain" => o.gain_db = num()?,
+            "--fx-drive" => {
+                o.fx.drive.on = true;
+                o.fx.drive.drive = num()?.clamp(0.0, 1.0);
+            }
+            "--fx-glue" => {
+                o.fx.glue.on = true;
+                o.fx.glue.threshold_db = num()?;
+            }
+            "--fx-clip" => {
+                o.fx.clip.on = true;
+                o.fx.clip.gain_db = num()?;
+            }
+            "--fx-limit" => {
+                o.fx.limit.on = true;
+                o.fx.limit.gain_db = num()?;
+            }
             "--sample" => {
                 let slot = o.patch.used_slots();
                 if slot >= SLOTS {
@@ -115,7 +139,7 @@ fn parse() -> Result<Options, String> {
 }
 
 /// Same path as the plugin: render the kick buffer once, then play it with a `KickVoice`
-/// on every hit.
+/// on every hit, through the FX chain (reset when a hit starts from silence).
 fn render(o: &Options) -> Vec<(f32, f32)> {
     let sr = o.sample_rate as f32;
     let rendered = render_kick_parts(&o.patch, sr);
@@ -133,14 +157,20 @@ fn render(o: &Options) -> Vec<(f32, f32)> {
     };
 
     let mut voice = KickVoice::new(sr);
+    let mut fx = FxChain::new(sr);
+    fx.configure(&o.fx);
     let mut out = vec![(0.0, 0.0); len];
     let mut next_hit = hits.iter().peekable();
     for (i, s) in out.iter_mut().enumerate() {
         if next_hit.peek().is_some_and(|&&h| h == i) {
+            if !voice.is_active() {
+                fx.reset();
+            }
             voice.trigger(kick, 1.0, 1.0);
             next_hit.next();
         }
         let (l, r) = voice.next_sample(kick);
+        let (l, r) = fx.process(l, r);
         *s = (l * gain, r * gain);
     }
     out

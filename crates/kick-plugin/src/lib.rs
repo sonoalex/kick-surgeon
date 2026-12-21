@@ -3,12 +3,13 @@
 //! Render, then play: a render thread turns the parameters into a kick buffer
 //! ([`render_thread`]); the audio thread only plays that buffer with a [`KickVoice`], picking
 //! up the newest render at each hit. MIDI note-on, or the editor's Hit / Loop buttons,
-//! trigger a hit.
+//! trigger a hit. The FX chain runs after the voice, on the audio thread; it is reset when a
+//! hit starts from silence, so each hit sounds exactly like the export.
 
 // Triggered inside nih-plug's `nih_export_vst3!` expansion (vst3-com vtables), not our code.
 #![allow(semicolon_in_expressions_from_non_local_macros)]
 
-use kick_core::{key_follow_rate, KickVoice};
+use kick_core::{key_follow_rate, FxChain, KickVoice};
 use nih_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -16,6 +17,7 @@ use std::sync::Arc;
 use triple_buffer::Output;
 
 mod editor;
+mod fx_params;
 mod params;
 mod render_thread;
 mod samples;
@@ -24,6 +26,9 @@ mod widgets;
 pub use params::KickforgeParams;
 use render_thread::{KickBuffer, RenderStats, RenderThread};
 
+/// How long the FX chain runs on after a hit ends.
+const FX_TAIL_SECONDS: f32 = 0.5;
+
 /// Tempo of the editor's preview loop.
 pub const LOOP_BPM: f32 = 128.0;
 
@@ -31,6 +36,9 @@ pub struct Kickforge {
     params: Arc<KickforgeParams>,
     shared: Arc<Shared>,
     voice: KickVoice,
+    fx: FxChain,
+    /// Samples the FX chain has run since the voice went quiet (for its tail).
+    fx_quiet: usize,
     /// Reading end of the render thread's triple buffer. `None` until initialised.
     kick: Option<Output<KickBuffer>>,
     render_thread: Option<RenderThread>,
@@ -69,6 +77,8 @@ impl Default for Kickforge {
             params: Arc::new(KickforgeParams::default()),
             shared: Arc::new(Shared::default()),
             voice: KickVoice::new(44_100.0),
+            fx: FxChain::new(44_100.0),
+            fx_quiet: usize::MAX,
             kick: None,
             render_thread: None,
             loop_countdown: 0,
@@ -86,6 +96,11 @@ impl Kickforge {
         let Some(kick) = self.kick.as_mut() else {
             return;
         };
+        if !self.voice.is_active() {
+            // From silence: start the chain clean, as the export does.
+            self.fx.reset();
+        }
+        self.fx_quiet = 0;
         self.voice.capture_tail(kick.peek_output_buffer().parts());
         let buffer = kick.read();
 
@@ -145,7 +160,7 @@ impl Plugin for Kickforge {
             self.kick = None;
             let params = self.params.clone();
             let (thread, output) = RenderThread::start(
-                move || params.patch(),
+                move || (params.patch(), params.fx.settings()),
                 self.shared.render_stats.clone(),
                 sample_rate,
             );
@@ -155,6 +170,9 @@ impl Plugin for Kickforge {
 
         self.sample_rate = sample_rate;
         self.voice.set_sample_rate(sample_rate);
+        // Fixed-size state only: no allocation after this.
+        self.fx = FxChain::new(sample_rate);
+        self.fx.configure(&self.params.fx.settings());
         // Meter falls 20 dB in about 300 ms.
         self.meter_decay = 0.1f32.powf(1.0 / (0.3 * sample_rate));
         true
@@ -162,6 +180,8 @@ impl Plugin for Kickforge {
 
     fn reset(&mut self) {
         self.voice.reset();
+        self.fx.reset();
+        self.fx_quiet = usize::MAX;
         self.loop_countdown = 0;
         self.shared.set_peak(0.0);
     }
@@ -173,6 +193,14 @@ impl Plugin for Kickforge {
         context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
         let mut next_event = context.next_event();
+
+        // FX changes apply from this block on.
+        let fx = self.params.fx.settings();
+        if fx != *self.fx.settings() {
+            self.fx.configure(&fx);
+        }
+        // How long the chain keeps running after the voice ends (filter and Glue tails).
+        let fx_tail = (FX_TAIL_SECONDS * self.sample_rate) as usize;
 
         if self.shared.hit.swap(false, Ordering::Relaxed) {
             self.trigger(None, 1.0);
@@ -209,6 +237,14 @@ impl Plugin for Kickforge {
             let (left, right) = match &self.kick {
                 Some(kick) => self.voice.next_sample(kick.peek_output_buffer().parts()),
                 None => (0.0, 0.0),
+            };
+            let (left, right) = if self.fx_quiet < fx_tail {
+                if !self.voice.is_active() {
+                    self.fx_quiet += 1;
+                }
+                self.fx.process(left, right)
+            } else {
+                (left, right)
             };
             let (left, right) = (left * gain, right * gain);
             peak = peak.max(left.abs()).max(right.abs());
