@@ -372,20 +372,23 @@ fn grid(cx: &mut Context, all: &[Preset], category: Option<String>) {
             for row in shown.chunks(COLUMNS) {
                 HStack::new(cx, |cx| {
                     for (index, name, category, user) in row.iter().cloned() {
-                        VStack::new(cx, |cx| {
-                            HStack::new(cx, |cx| {
-                                Label::new(cx, &name).class("strong").width(Stretch(1.0));
-                                if user {
-                                    delete_button(cx, index);
-                                }
+                        // The text area loads; the delete button sits beside it, so
+                        // each gets its own clicks.
+                        HStack::new(cx, |cx| {
+                            VStack::new(cx, |cx| {
+                                Label::new(cx, &name).class("strong");
+                                Label::new(cx, &category.to_uppercase()).class("meta");
                             })
-                            .height(Auto);
-                            Label::new(cx, &category.to_uppercase()).class("meta");
+                            .class("click")
+                            .class("tile-main")
+                            .cursor(CursorIcon::Hand)
+                            .on_press(move |cx| cx.emit(UiEvent::PresetLoad(index)));
+                            if user {
+                                delete_button(cx, index);
+                            }
                         })
                         .class("preset-tile")
-                        .toggle_class("on", UiData::preset.map(move |p| *p == Some(index)))
-                        .cursor(CursorIcon::Hand)
-                        .on_press(move |cx| cx.emit(UiEvent::PresetLoad(index)));
+                        .toggle_class("on", UiData::preset.map(move |p| *p == Some(index)));
                     }
                     for _ in row.len()..COLUMNS {
                         Element::new(cx).class("preset-tile").class("filler");

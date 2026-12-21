@@ -271,6 +271,7 @@ fn chain_bar(cx: &mut Context, params: Arc<KickforgeParams>) {
             .toggle_class("on", UiData::clip_preview);
             Label::new(cx, "Clip preview").class("strong");
         })
+        .class("click")
         .width(Auto)
         .col_between(Pixels(8.0))
         .child_top(Stretch(1.0))
@@ -335,13 +336,25 @@ fn card(cx: &mut Context, params: Arc<KickforgeParams>, place: usize, m: Module)
     let on = on_lens(power(m));
     let card = VStack::new(cx, move |cx| {
         HStack::new(cx, move |cx| {
-            Label::new(cx, &(place + 1).to_string()).class("card-num");
-            Element::new(cx)
-                .class("dot")
-                .background_color(theme::css(color));
-            Label::new(cx, m.name()).class("panel-title");
-            Label::new(cx, on.map(|&on| if on { "" } else { "BYPASSED" })).class("meta");
-            Element::new(cx).width(Stretch(1.0));
+            // Place number in the module's colour (grey when bypassed).
+            Label::new(cx, &(place + 1).to_string())
+                .class("card-num")
+                .background_color(
+                    on.map(move |&on| theme::css(if on { color } else { theme::RAISED })),
+                )
+                .color(on.map(|&on| {
+                    theme::css(if on {
+                        (0x14, 0x14, 0x16)
+                    } else {
+                        theme::TEXT_SOFT
+                    })
+                }));
+            // Takes the free space, and gives it up first when the card is narrow.
+            Label::new(cx, m.name())
+                .class("panel-title")
+                .width(Stretch(1.0))
+                .min_width(Pixels(0.0))
+                .text_wrap(false);
             if m == Module::Drive {
                 Label::new(
                     cx,
@@ -378,7 +391,10 @@ fn card(cx: &mut Context, params: Arc<KickforgeParams>, place: usize, m: Module)
             .class("power")
             .toggle_class("on", on)
             .cursor(CursorIcon::Hand)
-            .on_press(move |cx| flip(cx, power(m)));
+            .on_press(move |cx| flip(cx, power(m)))
+            .tooltip(|cx| {
+                Label::new(cx, "On / bypassed");
+            });
         })
         .height(Pixels(22.0))
         .col_between(Pixels(6.0))

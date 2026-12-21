@@ -670,7 +670,9 @@ param-slider.fade-slider label {
     height: 20px;
     border-radius: 10px;
     background-color: #28282c;
+    color: #141416;
     font-size: 11;
+    font-weight: 500;
     child-space: 1s;
 }
 
@@ -808,8 +810,15 @@ param-slider.fade-slider label {
     height: 64px;
     border-radius: 12px;
     background-color: #1f1f23;
+    child-right: 10px;
+    child-top: 1s;
+    child-bottom: 1s;
+    col-between: 4px;
+}
+
+.root .tile-main {
+    height: 1s;
     child-left: 14px;
-    child-right: 14px;
     child-top: 1s;
     child-bottom: 1s;
     row-between: 2px;
@@ -910,4 +919,21 @@ param-slider.fade-slider label {
 .root .mini-button.delete.confirm {
     background-color: #ff456d;
     color: #ffffff;
+}
+
+/* ---------- click targets
+ * vizia sends a click to the deepest element under the mouse, and a container's on_press only
+ * fires when the click lands on the container itself. Everything inside a clickable container
+ * ignores the mouse, so the whole container is the target. */
+
+.power-knob,
+.chain-chip label,
+.chain-chip .dot,
+.root .preset label,
+.root .category label,
+.click label,
+.click element,
+.click hstack,
+.click vstack {
+    pointer-events: none;
 }
