@@ -28,7 +28,7 @@ mod voice;
 pub use body::{BodyParams, Wave};
 pub use click::{ClickParams, ClickSource};
 pub use dsp::{db_to_gain, drive, gain_to_db};
-pub use fx::{apply_fx, loudness_lufs, FxChain, FxSettings, Module, CHAIN_LEN};
+pub use fx::{apply_fx, apply_fx_aligned, loudness_lufs, FxChain, FxSettings, Module, CHAIN_LEN};
 pub use render::{
     render_kick, render_kick_layers, render_kick_parts, Kick, KickParts, KickPatch, Layer,
     LayerMix, LayerRenders, Parts, StereoKick, ToKick, AUTO_GAIN_TARGET_DB, END_FADE_SECONDS,

@@ -255,6 +255,30 @@ impl FxSettings {
     pub fn active(&self) -> bool {
         self.on && self.order.iter().flatten().any(|&m| self.module_on(m))
     }
+
+    /// How late the chain's output is, in samples (rounded): the oversampled Drive and
+    /// Clipper, and the Limiter's look-ahead. The same in playback and [`apply_fx`].
+    pub fn latency_samples(&self, sample_rate: f32) -> usize {
+        if !self.active() {
+            return 0;
+        }
+        let mut latency = 0.0f32;
+        for &m in self.order.iter().flatten() {
+            if !self.module_on(m) {
+                continue;
+            }
+            latency += match m {
+                // The dry part of the mix is not delayed; the wet part sets the timing.
+                Module::Drive if self.drive.mix > 0.0 => {
+                    Oversampler::latency(self.drive.oversample)
+                }
+                Module::Clipper => Oversampler::latency(self.clip.oversample),
+                Module::Limiter => (self.limit.window(sample_rate) - 1) as f32,
+                _ => 0.0,
+            };
+        }
+        latency.round() as usize
+    }
 }
 
 // ---------------------------------------------------------------- building blocks
@@ -545,6 +569,20 @@ impl Default for Oversampler {
 }
 
 impl Oversampler {
+    /// Group delay at `factor`, in input samples. The filters are linear-phase, so it is the
+    /// same at every frequency. Each 2x stage adds two filters of `(HB_TAPS - 1) / 2` samples
+    /// at its own rate, less one sample there because the down-sampler keeps the second
+    /// sample of each pair.
+    pub fn latency(factor: u8) -> f32 {
+        let stages = match factor {
+            0 | 1 => 0,
+            2 => 1,
+            4 => 2,
+            _ => 3,
+        };
+        (HB_TAPS - 2) as f32 * (1.0 - 0.5f32.powi(stages))
+    }
+
     pub fn reset(&mut self) {
         self.stages = [Stage::new(); 3];
     }
@@ -1155,6 +1193,20 @@ pub fn apply_fx(settings: &FxSettings, sample_rate: f32, kick: &mut StereoKick) 
     }
 }
 
+/// [`apply_fx`] with the chain's latency taken out: the output lines up with the input and
+/// keeps its length. This is what an exported one-shot needs (its transient on sample 0).
+pub fn apply_fx_aligned(settings: &FxSettings, sample_rate: f32, kick: &mut StereoKick) {
+    let latency = settings.latency_samples(sample_rate);
+    let len = kick.len();
+    for ch in [&mut kick.left, &mut kick.right] {
+        ch.resize(len + latency, 0.0);
+    }
+    apply_fx(settings, sample_rate, kick);
+    for ch in [&mut kick.left, &mut kick.right] {
+        ch.drain(..latency);
+    }
+}
+
 /// Loudness of a one-shot, in LUFS: ITU-R BS.1770 K-weighting and mean square over the whole
 /// kick (no gating, which suits a single short hit).
 pub fn loudness_lufs(kick: &StereoKick, sample_rate: f32) -> f32 {
@@ -1441,6 +1493,58 @@ mod tests {
         for (a, b) in y.left[d..].iter().zip(&x.left) {
             assert!((a - b).abs() < 1e-5);
         }
+    }
+
+    #[test]
+    fn oversampler_latency_matches_its_impulse_response() {
+        for factor in [1u8, 2, 4, 8] {
+            let mut os = Oversampler::default();
+            let y: Vec<f32> = (0..200)
+                .map(|i| os.process(if i == 0 { 1.0 } else { 0.0 }, factor, &mut |v| v))
+                .collect();
+            // Centre of mass of the (symmetric) impulse response.
+            let mass: f32 = y.iter().sum();
+            let centre: f32 = y.iter().enumerate().map(|(i, v)| i as f32 * v).sum::<f32>() / mass;
+            let expected = Oversampler::latency(factor);
+            assert!(
+                (centre - expected).abs() < 0.01,
+                "{factor}x: {centre} vs {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn aligned_fx_has_no_latency() {
+        // Limiter below the ceiling (a pure delay) plus 4x Clipper well inside its linear part.
+        let mut s = limiter(0.0, 0.002);
+        s.limit.ceiling_db = 0.0;
+        assert_eq!(s.latency_samples(SR), 96);
+        let x = sine(100.0, 0.2, 0.3);
+        let mut y = x.clone();
+        apply_fx_aligned(&s, SR, &mut y);
+        assert_eq!(y.len(), x.len());
+        for (a, b) in y.left.iter().zip(&x.left) {
+            assert!((a - b).abs() < 1e-5);
+        }
+
+        let mut s = only(Module::Clipper);
+        s.clip.oversample = 4;
+        s.limit = limiter(0.0, 0.001).limit;
+        assert_eq!(s.latency_samples(SR), 48 + 46);
+        let mut y = x.clone();
+        apply_fx_aligned(&s, SR, &mut y);
+        // The peak of a 100 Hz sine stays where it was (within the half-sample rounding).
+        let at = |v: &[f32]| (0..480).max_by(|&i, &j| v[i].total_cmp(&v[j])).unwrap();
+        assert!(at(&y.left).abs_diff(at(&x.left)) <= 1);
+    }
+
+    #[test]
+    fn latency_ignores_modules_that_are_off() {
+        let mut s = only(Module::Clipper);
+        s.clip.oversample = 8;
+        assert_eq!(s.latency_samples(SR), 53);
+        s.clip.on = false;
+        assert_eq!(s.latency_samples(SR), 0);
     }
 
     #[test]

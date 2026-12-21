@@ -2356,9 +2356,12 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "fastrand 2.5.0",
+ "hound",
  "kick-core",
  "nih_plug",
  "nih_plug_vizia",
+ "objc2 0.6.5",
+ "objc2-foundation",
  "rfd",
  "serde",
  "serde_json",

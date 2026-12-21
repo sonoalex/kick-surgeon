@@ -1,8 +1,8 @@
 //! Kickforge editor (vizia), following the dark UI mockup: header, three tabs
 //! (Kick · Synth · FX), kick display, layer mix and one panel per synth layer.
 //!
-//! The Kick, Synth and FX tabs, presets and the sample library are live. Drag-out (M6) is
-//! drawn dimmed with the milestone that brings it.
+//! The Kick, Synth and FX tabs, presets, the sample library and export (drag-out, Export…,
+//! Reveal) are live.
 
 use nih_plug::prelude::{util, BoolParam, Editor, Enum, EnumParam, FloatParam, GuiContext, Param};
 use nih_plug_vizia::vizia::prelude::*;
@@ -48,6 +48,7 @@ impl Tab {
     }
 }
 
+mod export_ui;
 mod fx_tab;
 mod kick_tab;
 mod library_ui;
@@ -112,6 +113,14 @@ struct UiData {
     lib_drag: Option<usize>,
     /// The library item being previewed.
     previewing: Option<usize>,
+
+    /// The mouse went down on the drag-out pill here (window pixels); a drag starts once it
+    /// moves far enough.
+    drag_armed: Option<(f32, f32)>,
+    /// The last file written by drag-out or Export…
+    last_export: Option<PathBuf>,
+    /// The last export's result, shown in the tab bar.
+    export_status: String,
 }
 
 enum UiEvent {
@@ -171,6 +180,12 @@ enum UiEvent {
     Dice(usize),
     /// New audio for a slot, keeping its settings (the dice).
     Replaced(usize, Result<kick_core::SampleRef, String>),
+    /// The mouse went down on "Drag kick to DAW".
+    DragOutArm,
+    ExportWav,
+    /// The save dialog of `ExportWav` returned this path.
+    ExportPicked(PathBuf),
+    RevealExport,
 }
 
 impl Model for UiData {
@@ -253,6 +268,10 @@ impl Model for UiData {
             UiEvent::LibRescan => library_ui::reload(self),
             UiEvent::Dice(slot) => library_ui::dice(cx, self, *slot),
             UiEvent::Replaced(slot, r) => kick_tab::replaced(cx, self, *slot, r),
+            UiEvent::DragOutArm => export_ui::arm(cx, self),
+            UiEvent::ExportWav => export_ui::save_as(cx, self),
+            UiEvent::ExportPicked(path) => export_ui::picked(self, path),
+            UiEvent::RevealExport => export_ui::reveal(self),
         });
         // Anything the library list shows may have changed.
         event.map(|e: &UiEvent, _| {
@@ -272,7 +291,11 @@ impl Model for UiData {
         // A drop target emits `FxDrop` as the mouse-up passes it; this ends the drag after
         // that (events are handled in order), wherever the mouse came up.
         event.map(|e: &WindowEvent, _| {
+            if let WindowEvent::MouseMove(x, y) = e {
+                export_ui::mouse_moved(cx, self, *x, *y);
+            }
             if matches!(e, WindowEvent::MouseUp(MouseButton::Left)) {
+                export_ui::mouse_up(cx, self);
                 if self.fx_drag.is_some() {
                     cx.emit(UiEvent::FxDragEnd);
                 }
@@ -334,6 +357,10 @@ pub(crate) fn create(
             lib_search: String::new(),
             lib_drag: None,
             previewing: None,
+
+            drag_armed: None,
+            last_export: None,
+            export_status: String::new(),
         }
         .build(cx);
 
@@ -392,12 +419,11 @@ fn header(cx: &mut Context) {
             .child_top(Stretch(1.0))
             .child_bottom(Stretch(1.0));
 
-        Label::new(cx, "Drag kick to DAW")
-            .class("drag-out")
-            .class("unavailable")
-            .tooltip(|cx| {
-                Label::new(cx, "Coming in M6");
-            });
+        HStack::new(cx, export_ui::controls)
+            .width(Auto)
+            .col_between(Pixels(8.0))
+            .child_top(Stretch(1.0))
+            .child_bottom(Stretch(1.0));
     })
     .height(Pixels(48.0))
     .col_between(Pixels(16.0));
@@ -421,6 +447,11 @@ fn tab_bar(cx: &mut Context) {
         Label::new(cx, UiData::tab.map(|t| t.tagline())).class("meta");
 
         Element::new(cx).width(Stretch(1.0));
+
+        Label::new(cx, UiData::export_status)
+            .class("meta")
+            .class("export-status")
+            .text_wrap(false);
 
         // Audition controls (not in the mockup: needed to hear the kick without MIDI).
         Button::new(cx, |cx| cx.emit(UiEvent::Hit), |cx| Label::new(cx, "Hit"))

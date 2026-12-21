@@ -217,8 +217,9 @@ System Folders* and **Rescan**.
 - **GPL-3.0** because of nih-plug's VST3 bindings.
 
 ## 9. Next step
-**M6: export and AU.** **Drag kick to DAW** (a WAV drag-out from the plugin window: macOS
-`NSDraggingSource`, Windows OLE `DoDragDrop`, with "Export WAV…" and "Reveal in Finder" as a
-fallback), AUv2 via clap-wrapper, and the nih-plug CLAP state fixes. The drag-and-drop spike
-(section 8) is the biggest open risk. Left over: Spectrum and Envelopes views (M2), Stretch
-and Per-layer rows (M3), FX latency reporting (M4).
+**M6: export and AU.** Done: **Drag kick to DAW** on macOS (`NSDraggingSource` on the view
+under the mouse; the file goes to `Exports/` named by preset and a hash of the audio),
+"Export…" and "Reveal", and FX latency compensation in the export (the transient is on
+sample 0). Next: Windows OLE `DoDragDrop`, AUv2 via clap-wrapper, the nih-plug CLAP state
+fixes, and reporting the FX latency to the host. Left over: Spectrum and Envelopes views (M2), Stretch
+and Per-layer rows (M3).

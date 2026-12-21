@@ -6,8 +6,9 @@ Open-source techno kick builder, written in Rust. Builds as **VST3** and **CLAP*
 > on a timeline, and an effect chain on the summed kick (Drive, EQ, Transient, Filter, Glue,
 > Clipper, Limiter). The stereo kick is rendered on a background thread and played back on each MIDI
 > note through the chain, so what you hear is exactly what you export. 32 factory presets,
-> user presets, A/B and Randomise, and a sample library with 39 factory samples. Drag-out
-> to the DAW comes next. See [PLAN.md](PLAN.md).
+> user presets, A/B and Randomise, and a sample library with 39 factory samples. Drag the
+> kick out of the window into your DAW as a 24-bit WAV (macOS), or use Export… and Reveal.
+> See [PLAN.md](PLAN.md).
 
 ## Build
 

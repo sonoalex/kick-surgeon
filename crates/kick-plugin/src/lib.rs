@@ -16,7 +16,9 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use triple_buffer::Output;
 
+mod dragout;
 mod editor;
+mod export;
 mod fx_params;
 mod library;
 mod params;
@@ -72,6 +74,8 @@ pub struct Shared {
     /// freed later by the editor, never on the audio thread.
     pub preview: Mutex<Option<SampleRef>>,
     pub preview_go: AtomicBool,
+    /// The session's sample rate (f32 bits; 0 before `initialize`), for exports.
+    sample_rate_bits: AtomicU32,
 }
 
 impl Shared {
@@ -109,6 +113,11 @@ impl Preview {
 }
 
 impl Shared {
+    /// The session's sample rate, or 0 before the plugin is initialised.
+    pub fn sample_rate(&self) -> f32 {
+        f32::from_bits(self.sample_rate_bits.load(Ordering::Relaxed))
+    }
+
     pub fn peak(&self) -> f32 {
         f32::from_bits(self.peak_bits.load(Ordering::Relaxed))
     }
@@ -253,6 +262,9 @@ impl Plugin for Kickforge {
         }
 
         self.sample_rate = sample_rate;
+        self.shared
+            .sample_rate_bits
+            .store(sample_rate.to_bits(), Ordering::Relaxed);
         self.voice.set_sample_rate(sample_rate);
         // Fixed-size state only: no allocation after this.
         self.fx = FxChain::new(sample_rate);
