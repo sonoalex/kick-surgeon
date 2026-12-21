@@ -1,0 +1,11 @@
+[package]
+name = "kick-render"
+description = "Render Kickforge kicks to WAV without a DAW"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kick-core = { path = "../kick-core" }
+hound = "3.5"

@@ -1,0 +1,3 @@
+# Display names used by `cargo xtask bundle`.
+[kick_plugin]
+name = "Kickforge"

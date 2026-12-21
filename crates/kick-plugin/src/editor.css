@@ -1,0 +1,585 @@
+/* Kickforge editor styles: dark theme from the UI mockup. Keep in sync with widgets/theme.rs.
+ * vizia notes: font-size has no unit; "1s" is a stretch (flex) unit. */
+
+.root {
+    background-color: #0e0e10;
+    font-family: "Poppins";
+    color: #ededed;
+}
+
+.root label {
+    font-family: "Poppins";
+    color: #ededed;
+}
+
+.root .meta {
+    font-size: 11;
+    color: #a3a3a8;
+    width: auto;
+}
+
+.root .unavailable {
+    opacity: 0.45;
+}
+
+/* ---------- header */
+
+.root .brand {
+    font-size: 22;
+    font-weight: 500;
+}
+
+.root .round {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    background-color: #1a1a1d;
+    font-size: 18;
+    child-space: 1s;
+}
+
+.root .preset {
+    width: 220px;
+    height: 44px;
+    border-radius: 22px;
+    background-color: #1a1a1d;
+    child-space: 1s;
+    row-between: 0px;
+}
+
+.root .preset label {
+    width: auto;
+}
+
+.root .preset .meta {
+    font-size: 10;
+}
+
+.root .preset-name {
+    font-size: 14;
+    font-weight: 500;
+}
+
+.root .ab-group {
+    width: auto;
+    height: 44px;
+    border-radius: 22px;
+    background-color: #1a1a1d;
+    child-space: 4px;
+    col-between: 0px;
+    left: 8px;
+}
+
+.root .ab {
+    width: 40px;
+    height: 36px;
+    border-radius: 18px;
+    font-size: 13;
+    font-weight: 500;
+    child-space: 1s;
+}
+
+.root .ab.on {
+    background-color: #ededed;
+    color: #141416;
+}
+
+.root .chip-button {
+    width: auto;
+    height: 44px;
+    border-radius: 22px;
+    background-color: #1a1a1d;
+    font-size: 13;
+    font-weight: 500;
+    child-left: 16px;
+    child-right: 16px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.root .drag-out {
+    width: 200px;
+    height: 44px;
+    border-radius: 22px;
+    background-color: #395fff;
+    color: #ffffff;
+    font-size: 14;
+    font-weight: 500;
+    child-space: 1s;
+}
+
+/* ---------- tab bar */
+
+.tablist {
+    width: auto;
+    height: 36px;
+    border-radius: 18px;
+    background-color: #1a1a1d;
+    child-space: 4px;
+    col-between: 2px;
+}
+
+button.tab {
+    width: auto;
+    height: 28px;
+    border-radius: 14px;
+    border-width: 0px;
+    background-color: #1a1a1d;
+    child-left: 20px;
+    child-right: 20px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+button.tab:hover {
+    background-color: #28282c;
+}
+
+button.tab label {
+    font-size: 13;
+    font-weight: 500;
+    color: #ededed;
+}
+
+button.tab.selected {
+    background-color: #ededed;
+}
+
+button.tab.selected label {
+    color: #141416;
+}
+
+button.audition {
+    width: auto;
+    height: 36px;
+    border-radius: 18px;
+    border-width: 0px;
+    background-color: #1a1a1d;
+    child-left: 18px;
+    child-right: 18px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+button.audition:hover {
+    background-color: #28282c;
+}
+
+button.audition label {
+    font-size: 13;
+    font-weight: 500;
+    color: #ededed;
+}
+
+button.audition.primary {
+    background-color: #395fff;
+}
+
+button.audition.primary:hover {
+    background-color: #4d70ff;
+}
+
+button.audition.primary label {
+    color: #ffffff;
+}
+
+button.audition.on {
+    background-color: #ededed;
+}
+
+button.audition.on label {
+    color: #141416;
+}
+
+/* ---------- panels */
+
+.panel {
+    background-color: #1a1a1d;
+    border-radius: 16px;
+    child-space: 14px;
+}
+
+.root .panel-title {
+    font-size: 15;
+    font-weight: 500;
+}
+
+.dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+}
+
+.root .badge {
+    font-size: 10;
+    color: #a3a3a8;
+    background-color: #28282c;
+    border-radius: 9px;
+    width: auto;
+    height: 18px;
+    child-left: 8px;
+    child-right: 8px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.root .soon-text {
+    font-size: 11;
+    color: #a3a3a8;
+    width: 1s;
+    text-wrap: true;
+}
+
+.root .chip {
+    width: auto;
+    height: 30px;
+    border-radius: 15px;
+    background-color: #28282c;
+    font-size: 12;
+    font-weight: 500;
+    child-left: 14px;
+    child-right: 14px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.root .chip.on {
+    background-color: #ededed;
+    color: #141416;
+}
+
+.segmented {
+    height: 32px;
+    border-radius: 16px;
+    background-color: #28282c;
+    child-space: 3px;
+    col-between: 4px;
+}
+
+.root .seg {
+    width: 1s;
+    height: 26px;
+    border-radius: 13px;
+    font-size: 11;
+    font-weight: 500;
+    child-space: 1s;
+}
+
+.root .seg.on {
+    background-color: #ededed;
+    color: #141416;
+}
+
+.root .knob-name {
+    font-size: 11;
+    font-weight: 500;
+    width: auto;
+}
+
+.root .knob-value {
+    font-size: 10;
+    color: #a3a3a8;
+    width: auto;
+}
+
+/* ---------- layer mix */
+
+.strip {
+    width: 1s;
+    child-left: 1s;
+    child-right: 1s;
+    row-between: 6px;
+}
+
+.root .strip-name {
+    font-size: 12;
+    font-weight: 500;
+    width: auto;
+}
+
+.vrule {
+    width: 1px;
+    height: 1s;
+    background-color: #55555c;
+}
+
+.fader-track {
+    width: 8px;
+    height: 1s;
+    border-radius: 4px;
+    background-color: #28282c;
+}
+
+.fader-fill {
+    width: 8px;
+    height: 90px;
+    top: 1s;
+    border-radius: 4px;
+}
+
+.root .seg.toggle:hover {
+    background-color: #3a3a40;
+}
+
+.root .seg.toggle.on {
+    background-color: #395fff;
+    color: #ffffff;
+}
+
+/* ---------- layer switches */
+
+.off {
+    opacity: 0.4;
+}
+
+.root .ms {
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background-color: #28282c;
+    font-size: 10;
+    font-weight: 700;
+    child-space: 1s;
+}
+
+.root .ms:hover {
+    background-color: #3a3a40;
+}
+
+.root .ms.on {
+    background-color: #ededed;
+    color: #141416;
+}
+
+.power {
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background-color: #28282c;
+    child-top: 3px;
+    child-bottom: 3px;
+    child-left: 3px;
+    child-right: 1s;
+}
+
+.power.on {
+    background-color: #ededed;
+    child-left: 1s;
+    child-right: 3px;
+}
+
+.power-knob {
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+}
+
+.root .seg.choice:hover {
+    background-color: #3a3a40;
+}
+
+.root .seg.choice.on:hover {
+    background-color: #ededed;
+}
+
+.segmented.bare {
+    child-space: 0px;
+}
+
+.segmented.bare > .segmented {
+    child-space: 0px;
+    width: 1s;
+}
+
+/* ---------- kick tab */
+
+.root .strong {
+    font-size: 12;
+    font-weight: 500;
+    width: auto;
+}
+
+.root .message {
+    color: #f9c433;
+    child-left: 8px;
+}
+
+.root .chip.button:hover {
+    background-color: #3a3a40;
+}
+
+.root .chip.on.button:hover {
+    background-color: #ffffff;
+}
+
+.row {
+    height: 64px;
+    border-radius: 12px;
+    border-width: 2px;
+    border-color: #00000000;
+    background-color: #1a1a1d;
+    child-left: 8px;
+    child-right: 8px;
+    child-top: 3px;
+    child-bottom: 3px;
+    col-between: 10px;
+}
+
+.row.compact {
+    height: 32px;
+    border-radius: 10px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.row.selected {
+    border-color: #ededed;
+    background-color: #28282c;
+}
+
+.row-head {
+    width: 196px;
+    height: auto;
+    row-between: 2px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.slot-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+}
+
+.root .row-name {
+    font-size: 13;
+    font-weight: 500;
+}
+
+.root .row.compact .row-name {
+    font-size: 12;
+}
+
+.root .row-name.soft {
+    color: #a3a3a8;
+}
+
+.root .file {
+    width: 1s;
+    text-wrap: false;
+}
+
+.row-buttons .ms {
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+}
+
+.row.compact .row-buttons .ms {
+    width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    font-size: 9;
+}
+
+.root .row-buttons .ms:nth-child(4),
+.root .row-buttons .ms:last-child {
+    width: auto;
+    child-left: 8px;
+    child-right: 8px;
+}
+
+.row.compact .row-buttons .ms:last-child {
+    width: 20px;
+    child-left: 1s;
+    child-right: 1s;
+}
+
+.lane {
+    width: 1s;
+    height: 54px;
+    border-radius: 8px;
+    background-color: #28282c;
+}
+
+.row.selected .lane {
+    background-color: #1a1a1d;
+}
+
+.row.compact .lane {
+    height: 26px;
+    border-radius: 6px;
+}
+
+.lane.muted {
+    opacity: 0.4;
+}
+
+.root .empty-slot {
+    width: 1s;
+    height: 26px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: #55555c;
+    font-size: 11;
+    font-weight: 500;
+    color: #a3a3a8;
+    child-space: 1s;
+}
+
+.root .empty-slot:hover {
+    background-color: #28282c;
+}
+
+.root .inspector-title {
+    font-size: 18;
+    font-weight: 500;
+}
+
+.inspector-box {
+    background-color: #28282c;
+    border-radius: 12px;
+    child-space: 10px;
+}
+
+.root .small-button {
+    width: auto;
+    height: 28px;
+    border-radius: 14px;
+    background-color: #1a1a1d;
+    font-size: 11;
+    font-weight: 500;
+    child-left: 12px;
+    child-right: 12px;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.panel > hstack > vstack > hstack > .small-button {
+    background-color: #28282c;
+}
+
+.root .small-button:hover {
+    background-color: #3a3a40;
+}
+
+.root .small-button.on {
+    background-color: #ededed;
+    color: #141416;
+}
+
+param-slider.fade-slider {
+    height: 22px;
+    border-width: 0px;
+    border-radius: 11px;
+    background-color: #28282c;
+}
+
+param-slider.fade-slider .fill {
+    background-color: #55555c;
+}
+
+param-slider.fade-slider label {
+    font-size: 11;
+    color: #ededed;
+}
