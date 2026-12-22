@@ -20,7 +20,7 @@ Synth layers, up to 12 samples on a timeline, a 7-module FX chain, and one drag 
 [**Report a bug**](https://github.com/sonoalex/kick-surgeon/issues/new/choose) ·
 [**Contribute**](CONTRIBUTING.md)
 
-<img src="docs/img/layers.png" alt="Kick Surgeon: the Layers tab, with the synth row and the sample slots on a timeline" width="900">
+<img src="docs/img/fx.png" alt="Kick Surgeon: the FX tab, with the seven-module chain, each module with its curve, and the output strip" width="900">
 
 </div>
 
@@ -129,9 +129,9 @@ Parameter IDs are frozen since the beta, so your projects keep loading.
 
 ## Screenshots
 
-| 1 · Synth | 3 · FX |
+| 1 · Synth | 2 · Layers |
 |:---:|:---:|
-| <img src="docs/img/synth.png" alt="Synth tab: Click, Body, Rumble and To Kick, with the waveform and layer mix" width="440"> | <img src="docs/img/fx.png" alt="FX tab: the seven-module chain, each module with its curve, and the output strip" width="440"> |
+| <img src="docs/img/synth.png" alt="Synth tab: Click, Body, Rumble and To Kick, with the waveform and layer mix" width="440"> | <img src="docs/img/layers.png" alt="Layers tab: the synth row and the sample slots on a timeline" width="440"> |
 
 ## Install
 
