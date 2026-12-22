@@ -70,3 +70,20 @@ Saved projects and presets store every parameter by its ID. So:
 
 By contributing you agree that your work is licensed under the project's
 [GPL-3.0-or-later](LICENSE) licence.
+
+## Releasing (maintainers)
+
+1. Set the version in the root `Cargo.toml` (e.g. `0.9.0-beta.2`) and run `cargo test` (the
+   lock file updates).
+2. Write the notes in `docs/releases/v<version>.md` (optional: without it, GitHub generates
+   them from the commits).
+3. Commit, then tag and push:
+
+   ```sh
+   git tag -a v0.9.0-beta.2 -m "Kick Surgeon 0.9.0-beta.2"
+   git push origin main v0.9.0-beta.2
+   ```
+
+CI checks that the tag matches `Cargo.toml`, builds the universal macOS zip and publishes the
+GitHub Release with it. A version with a `-` (beta, rc) is marked as a pre-release.
+`./scripts/release-mac.sh` builds the same zip locally.
