@@ -5,7 +5,7 @@ Kick Surgeon is a free, GPL-licensed kick builder plugin for techno. You build a
 with an **FX chain**, and drag the result into your DAW as a WAV. It should load in Ableton
 Live (macOS and Windows), plus Bitwig, Reaper, FL Studio and Logic.
 
-The source of truth for the interface is the design canvas "Kick builder plugin UI mockup"
+The source of truth for the interface is the design canvas "Kick builder plugin UI mockup" ([docs/ui-mockup.html](docs/ui-mockup.html))
 (5 screens, dark theme). This plan follows it.
 
 > Note: the reference product page (teknovault.com) refused automated fetches (HTTP 429), so
