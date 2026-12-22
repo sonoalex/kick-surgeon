@@ -83,11 +83,22 @@ pub fn select_side(data: &mut UiData, side: usize) {
     }
 }
 
+/// Randomise; with "+ Samples" on, the unlocked slots get new samples in the same state
+/// change (so it is one step, and a state applied later by the host cannot undo it).
 pub fn randomise(data: &mut UiData) {
     let mut state = presets::as_preset(data.gui.get_state());
     presets::randomise(&mut state, &mut fastrand::Rng::new());
+    let mut note = "LOCKED LAYERS KEPT";
+    if data.roll_samples {
+        let (rolled, errors) = super::library_ui::rolled_samples(data);
+        presets::replace_samples(&mut state, &rolled);
+        if let Some(e) = errors.first() {
+            data.message = e.clone();
+        }
+        note = "NEW SAMPLES · LOCKED LAYERS KEPT";
+    }
     data.gui.set_state(state);
-    show(data, "Randomised", "LOCKED LAYERS KEPT", None);
+    show(data, "Randomised", note, None);
 }
 
 pub fn start_saving(data: &mut UiData) {
@@ -214,6 +225,19 @@ fn browse_bar(cx: &mut Context) {
             Label::new(
                 cx,
                 "New synth, FX and slot settings · layers with L (lock) on are kept",
+            );
+        });
+    Label::new(cx, "+ Samples")
+        .class("chip-button")
+        .class("button")
+        .toggle_class("on", UiData::roll_samples)
+        .cursor(CursorIcon::Hand)
+        .on_press(|cx| cx.emit(UiEvent::ToggleRollSamples))
+        .tooltip(|cx| {
+            Label::new(
+                cx,
+                "Randomise also picks new samples for the unlocked slots, each from its own \
+                 library category, without repeats",
             );
         });
     Label::new(cx, "Save")

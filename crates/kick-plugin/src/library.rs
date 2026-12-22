@@ -478,26 +478,93 @@ pub fn all_items(settings: &Settings) -> Vec<Item> {
     items
 }
 
-/// A random item from the same category as `current` (another one if possible), or from
-/// all items if `current` is not in the library.
+/// Rolls stay away from the last this many picks (when the pool is big enough).
+pub const NO_REPEAT_ROLLS: usize = 5;
+
+/// Picks library samples without repeats. Each pool (a category of the factory or of the
+/// user's folders) is a shuffled bag: a sample comes back only after every other one in its
+/// pool has had a turn, and never within [`NO_REPEAT_ROLLS`] rolls, even across a new round.
+#[derive(Debug, Default)]
+pub struct Roller {
+    bags: std::collections::HashMap<String, Vec<String>>,
+    /// Keys of the latest picks, newest last.
+    recent: std::collections::VecDeque<String>,
+}
+
+impl Roller {
+    /// A sample from `pool` (named `pool_id`), never `current` when there is a choice.
+    pub fn pick<'a>(
+        &mut self,
+        pool_id: &str,
+        pool: &[&'a Item],
+        current: Option<&str>,
+        rng: &mut fastrand::Rng,
+    ) -> Option<&'a Item> {
+        if pool.is_empty() {
+            return None;
+        }
+        let keys: Vec<String> = pool.iter().map(|i| i.key()).collect();
+        // Avoid the current sample and the latest picks from this pool, leaving at least one.
+        let mut avoid: Vec<&str> = current.into_iter().collect();
+        for k in self.recent.iter().rev() {
+            if avoid.len() >= NO_REPEAT_ROLLS.min(pool.len() - 1) {
+                break;
+            }
+            if keys.contains(k) && !avoid.contains(&k.as_str()) {
+                avoid.push(k);
+            }
+        }
+        avoid.truncate(pool.len() - 1);
+
+        let bag = self.bags.entry(pool_id.to_string()).or_default();
+        // The pool may have changed since (a rescan): drop what is gone.
+        bag.retain(|k| keys.contains(k));
+        let mut chosen = None;
+        for _ in 0..2 {
+            if bag.is_empty() {
+                *bag = keys.clone();
+                rng.shuffle(bag);
+            }
+            if let Some(at) = bag.iter().position(|k| !avoid.contains(&k.as_str())) {
+                chosen = Some(bag.remove(at));
+                break;
+            }
+            // Only avoided samples left in this round: start the next one.
+            bag.clear();
+        }
+        let key = chosen?;
+        self.recent.push_back(key.clone());
+        while self.recent.len() > 4 * NO_REPEAT_ROLLS {
+            self.recent.pop_front();
+        }
+        pool.iter().copied().find(|i| i.key() == key)
+    }
+}
+
+/// Another item from the same category (and source) as the sample named `current`, or from
+/// the kicks if `current` is not in the library, picked by `roller` (no repeats).
 pub fn dice<'a>(
     items: &'a [Item],
     current: Option<&str>,
+    roller: &mut Roller,
     rng: &mut fastrand::Rng,
 ) -> Option<&'a Item> {
     let source = current.and_then(|name| items.iter().find(|i| i.matches_sample_name(name)));
-    let pool: Vec<&Item> = match source {
-        Some(src) => items
-            .iter()
-            .filter(|i| i.category == src.category && i.is_factory() == src.is_factory())
-            .filter(|i| *i != src)
-            .collect(),
-        None => items.iter().filter(|i| i.category == KICKS).collect(),
+    let (pool_id, pool): (String, Vec<&Item>) = match source {
+        Some(src) => (
+            format!("{}:{}", src.is_factory(), src.category),
+            items
+                .iter()
+                .filter(|i| i.category == src.category && i.is_factory() == src.is_factory())
+                .collect(),
+        ),
+        None => (
+            format!("any:{KICKS}"),
+            items.iter().filter(|i| i.category == KICKS).collect(),
+        ),
     };
-    if pool.is_empty() {
-        return source;
-    }
-    Some(pool[rng.usize(..pool.len())])
+    let current_key = source.map(Item::key);
+    roller.pick(&pool_id, &pool, current_key.as_deref(), rng)
 }
 
 #[cfg(test)]
@@ -588,17 +655,65 @@ mod tests {
     fn dice_stays_in_the_category() {
         let items = factory_items();
         let mut rng = fastrand::Rng::with_seed(3);
+        let mut roller = Roller::default();
         let current = factory_sample_name(CLICKS, "Blip 01");
         for _ in 0..20 {
-            let pick = dice(&items, Some(&current), &mut rng).unwrap();
+            let pick = dice(&items, Some(&current), &mut roller, &mut rng).unwrap();
             assert_eq!(pick.category, CLICKS);
             assert_ne!(pick.name, "Blip 01");
         }
         assert_eq!(
-            dice(&items, Some("unknown.wav"), &mut rng)
+            dice(&items, Some("unknown.wav"), &mut roller, &mut rng)
                 .unwrap()
                 .category,
             KICKS
+        );
+    }
+
+    #[test]
+    fn rolls_go_through_the_whole_category_before_repeating() {
+        let items = factory_items();
+        let kicks: Vec<&Item> = items.iter().filter(|i| i.category == KICKS).collect();
+        let n = kicks.len();
+        assert!(n > NO_REPEAT_ROLLS, "{n} kicks");
+        let mut rng = fastrand::Rng::with_seed(11);
+        let mut roller = Roller::default();
+        let mut picks = Vec::new();
+        for _ in 0..4 * n {
+            let p = roller.pick("kicks", &kicks, None, &mut rng).unwrap();
+            picks.push(p.key());
+        }
+        // Each round of n picks has every kick once...
+        let first: std::collections::HashSet<_> = picks[..n].iter().collect();
+        assert_eq!(first.len(), n);
+        // ...and no kick comes back within NO_REPEAT_ROLLS picks, across rounds too.
+        for w in picks.windows(NO_REPEAT_ROLLS + 1) {
+            let set: std::collections::HashSet<_> = w.iter().collect();
+            assert_eq!(set.len(), w.len(), "{w:?}");
+        }
+    }
+
+    #[test]
+    fn small_pools_still_avoid_the_current_sample() {
+        let items = factory_items();
+        let pair: Vec<&Item> = items.iter().take(2).collect();
+        let mut rng = fastrand::Rng::with_seed(5);
+        let mut roller = Roller::default();
+        let mut current = pair[0].key();
+        for _ in 0..10 {
+            let p = roller
+                .pick("pair", &pair, Some(&current), &mut rng)
+                .unwrap();
+            assert_ne!(p.key(), current);
+            current = p.key();
+        }
+        let one: Vec<&Item> = items.iter().take(1).collect();
+        let only = one[0].key();
+        assert_eq!(
+            roller
+                .pick("one", &one, Some(&only), &mut rng)
+                .map(Item::key),
+            Some(only)
         );
     }
 }

@@ -188,6 +188,8 @@ struct UiData {
     /// The last export's result, shown in the tab bar.
     export_status: String,
 
+    /// Randomise also rolls the unlocked slots' samples.
+    roll_samples: bool,
     /// Undo / redo availability (the history itself is in `Shared`).
     can_undo: bool,
     can_redo: bool,
@@ -260,6 +262,7 @@ enum UiEvent {
     RevealExport,
     Undo,
     Redo,
+    ToggleRollSamples,
 }
 
 impl UiData {
@@ -337,6 +340,7 @@ impl Model for UiData {
             }
         });
         event.map(|e, _| match e {
+            UiEvent::ToggleRollSamples => self.roll_samples = !self.roll_samples,
             UiEvent::Undo => self.step_history(false),
             UiEvent::Redo => self.step_history(true),
             UiEvent::Hit => self.shared.hit.store(true, Ordering::Relaxed),
@@ -542,6 +546,7 @@ pub(crate) fn create(
             last_export: None,
             export_status: String::new(),
 
+            roll_samples: false,
             can_undo: shared.history.lock().is_ok_and(|h| h.can_undo()),
             can_redo: shared.history.lock().is_ok_and(|h| h.can_redo()),
         }
@@ -587,10 +592,11 @@ fn header(cx: &mut Context) {
                 Label::new(cx, "Kickforge").class("brand");
                 Label::new(cx, "OPEN-SOURCE · v0.1").class("meta");
             })
+            .width(Auto)
             .height(Auto)
             .row_between(Pixels(0.0));
         })
-        .width(Pixels(260.0))
+        .width(Auto)
         .col_between(Pixels(12.0))
         .child_top(Stretch(1.0))
         .child_bottom(Stretch(1.0));
@@ -603,7 +609,7 @@ fn header(cx: &mut Context) {
             .child_top(Stretch(1.0))
             .child_bottom(Stretch(1.0));
 
-        HStack::new(cx, export_ui::controls)
+        HStack::new(cx, export_ui::drag_control)
             .width(Auto)
             .col_between(Pixels(8.0))
             .child_top(Stretch(1.0))
@@ -700,6 +706,8 @@ fn footer(cx: &mut Context) {
             .width(Stretch(1.0))
             .text_wrap(false);
 
+        export_ui::file_controls(cx);
+        Element::new(cx).class("vrule");
         Label::new(cx, "SPACE = HIT")
             .class("meta")
             .class("key-hint");
@@ -721,6 +729,7 @@ fn footer(cx: &mut Context) {
             Label::new(cx, "A kick on every beat");
         });
     })
+    .class("footer")
     .height(Pixels(36.0))
     .col_between(Pixels(12.0))
     .child_top(Stretch(1.0))

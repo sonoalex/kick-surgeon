@@ -1,4 +1,5 @@
-//! Header export controls (M6): "Drag kick to DAW", "Export…" and "Reveal".
+//! Export controls (M6): "Drag kick to DAW" in the header, "Export…" and "Reveal" in the
+//! bottom bar.
 //!
 //! The drag pill arms on mouse-down; once the mouse has moved a few pixels with the button
 //! still down, the kick is written to the Exports folder and handed to the system's
@@ -14,7 +15,8 @@ use crate::{dragout, export};
 /// How far the mouse moves (physical pixels) before a press on the pill becomes a drag.
 const DRAG_THRESHOLD: f32 = 4.0;
 
-pub fn controls(cx: &mut Context) {
+/// "Export…" and "Reveal" (bottom bar, next to the export status).
+pub fn file_controls(cx: &mut Context) {
     Label::new(cx, "Export…")
         .class("chip-button")
         .class("button")
@@ -31,6 +33,10 @@ pub fn controls(cx: &mut Context) {
         .tooltip(|cx| {
             Label::new(cx, "Show the last exported kick (or the Exports folder)");
         });
+}
+
+/// The "Drag kick to DAW" pill (header).
+pub fn drag_control(cx: &mut Context) {
     Label::new(cx, "Drag kick to DAW")
         .class("drag-out")
         .toggle_class("dragging", UiData::drag_armed.map(Option::is_some))

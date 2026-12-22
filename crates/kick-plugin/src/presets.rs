@@ -677,6 +677,30 @@ fn flag(state: &PluginState, id: &str) -> bool {
     matches!(state.params.get(id), Some(ParamValue::Bool(true)))
 }
 
+/// Puts new samples into `state` (slot index, sample), each slot's length following its
+/// sample, as loading it would.
+pub fn replace_samples(state: &mut PluginState, samples: &[(usize, kick_core::SampleRef)]) {
+    let mut bank: crate::samples::SampleBank = state
+        .fields
+        .get("samples")
+        .and_then(|json| serde_json::from_str(json).ok())
+        .unwrap_or_default();
+    for (slot, sample) in samples {
+        let Some(entry) = bank.slots.get_mut(*slot) else {
+            continue;
+        };
+        *entry = Some(sample.clone());
+        let id = format!("slot_len_{}", slot + 1);
+        if state.params.contains_key(&id) {
+            let ms = (sample.seconds() * 1000.0).min(3000.0);
+            state.params.insert(id, ParamValue::F32(ms));
+        }
+    }
+    if let Ok(json) = serde_json::to_string(&bank) {
+        state.fields.insert("samples".into(), json);
+    }
+}
+
 /// A new kick from `state`: the synth layers (unless the Synth row is locked), the FX chain,
 /// and the settings of every loaded, unlocked sample slot. Samples themselves, mutes, solos
 /// and the chain order stay.
@@ -731,6 +755,23 @@ pub fn randomise(state: &mut PluginState, rng: &mut fastrand::Rng) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn replaced_samples_land_in_the_state_with_their_length() {
+        let mut state = default_state();
+        let sample: kick_core::SampleRef =
+            kick_core::Sample::new("new.wav", 48_000.0, vec![0.5; 24_000], vec![0.5; 24_000])
+                .into();
+        replace_samples(&mut state, &[(2, sample.clone())]);
+        let bank: crate::samples::SampleBank =
+            serde_json::from_str(&state.fields["samples"]).unwrap();
+        assert_eq!(bank.used(), 1);
+        assert_eq!(bank.slots[2].as_ref().unwrap().name, "new.wav");
+        assert!(matches!(
+            state.params["slot_len_3"],
+            ParamValue::F32(ms) if (ms - 500.0).abs() < 0.01
+        ));
+    }
+
     use super::*;
 
     /// Every factory edit names a real parameter, with a value in its range and type.

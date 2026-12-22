@@ -86,6 +86,8 @@ pub struct Shared {
     /// and reopening the window (for the plugin's lifetime; it is not saved in the project).
     /// Only the GUI thread touches it.
     pub history: Mutex<history::History<history::Snapshot>>,
+    /// Library rolls without repeats (RND and Randomise with samples). GUI thread only.
+    pub roller: Mutex<library::Roller>,
 }
 
 /// Samples the [`Scope`] keeps (a power of two).

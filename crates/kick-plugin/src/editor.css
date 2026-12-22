@@ -86,6 +86,7 @@
 
 .root .chip-button {
     width: auto;
+    text-wrap: false;
     height: 44px;
     border-radius: 22px;
     background-color: #1a1a1d;
@@ -999,6 +1000,29 @@ button.tab label {
 
 .root .chip-button.history.off {
     color: #55555c;
+}
+
+.root .chip-button.on {
+    background-color: #ededed;
+    color: #141416;
+}
+
+/* Bottom bar: smaller buttons. */
+.root .footer .chip-button {
+    height: 30px;
+    border-radius: 15px;
+    font-size: 12;
+    child-left: 12px;
+    child-right: 12px;
+}
+
+.root .footer button.audition {
+    height: 30px;
+    border-radius: 15px;
+}
+
+.root .footer .vrule {
+    height: 20px;
 }
 
 .power-knob,

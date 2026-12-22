@@ -146,14 +146,53 @@ pub fn dice(cx: &mut EventContext, data: &mut UiData, slot: usize) {
         .slots[slot]
         .as_ref()
         .map(|s| s.name.clone());
-    let Some(item) =
-        library::dice(&data.library, current.as_deref(), &mut fastrand::Rng::new()).cloned()
-    else {
+    let Some(item) = roll(data, current.as_deref()) else {
         return;
     };
     cx.spawn(move |proxy| {
         let _ = proxy.emit(UiEvent::Replaced(slot, item.load()));
     });
+}
+
+/// A library item for a slot holding `current`, from the plugin's no-repeat roller.
+fn roll(data: &UiData, current: Option<&str>) -> Option<Item> {
+    let mut roller = data.shared.roller.lock().unwrap_or_else(|e| e.into_inner());
+    library::dice(
+        &data.library,
+        current,
+        &mut roller,
+        &mut fastrand::Rng::new(),
+    )
+    .cloned()
+}
+
+/// Randomise with "+ Samples": a new sample for every loaded slot without L (lock), each
+/// from its own category (loaded here, so the whole roll goes into one state change).
+pub fn rolled_samples(data: &UiData) -> (Vec<(usize, kick_core::SampleRef)>, Vec<String>) {
+    let names: Vec<(usize, String)> = {
+        let bank = data
+            .params
+            .samples
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
+        bank.slots
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !data.params.slots[*i].lock.value())
+            .filter_map(|(i, s)| s.as_ref().map(|s| (i, s.name.clone())))
+            .collect()
+    };
+    let mut rolled = Vec::new();
+    let mut errors = Vec::new();
+    for (slot, name) in names {
+        if let Some(item) = roll(data, Some(&name)) {
+            match item.load() {
+                Ok(sample) => rolled.push((slot, sample)),
+                Err(e) => errors.push(e),
+            }
+        }
+    }
+    (rolled, errors)
 }
 
 pub fn add_folder(cx: &mut EventContext) {
