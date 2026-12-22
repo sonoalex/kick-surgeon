@@ -524,6 +524,22 @@ pub fn render_kick(patch: &KickPatch, sample_rate: f32) -> StereoKick {
     render(patch, sample_rate, None).sum()
 }
 
+/// The synth layers alone, as they enter the sum (after the layer mix and To Kick; no
+/// samples, no auto gain): what "Bounce synth to slot" puts into a sample slot. `None` when no
+/// synth layer is heard (the Synth row muted, or every layer off).
+pub fn render_synth_bounce(patch: &KickPatch, sample_rate: f32) -> Option<StereoKick> {
+    let mut synth = patch.clone();
+    for slot in synth.slots.iter_mut() {
+        slot.sample = None;
+    }
+    synth.auto_gain = false;
+    let (click, body, rumble) = synth.synth_gains();
+    if click + body + rumble <= 0.0 {
+        return None;
+    }
+    Some(render_kick(&synth, sample_rate))
+}
+
 /// The kick plus each synth layer separately, for the editor's display.
 pub fn render_kick_layers(patch: &KickPatch, sample_rate: f32) -> (StereoKick, LayerRenders) {
     let mut layers = LayerRenders::default();
@@ -561,6 +577,46 @@ mod tests {
 
     fn energy(x: &[f32]) -> f32 {
         x.iter().map(|s| s * s).sum()
+    }
+
+    #[test]
+    fn bounced_synth_in_a_slot_sounds_like_the_synth() {
+        use crate::{Sample, SampleRef, SampleSlot, SlotSettings};
+        for (keyed, auto_gain) in [(false, false), (true, true)] {
+            let mut patch = KickPatch {
+                synth_keyed: keyed,
+                auto_gain,
+                ..Default::default()
+            };
+            patch.mix.rumble.on = true;
+            let before = render_kick_parts(&patch, SR);
+
+            let b = render_synth_bounce(&patch, SR).unwrap();
+            let sample: SampleRef = Sample::new("Synth bounce", SR, b.left, b.right).into();
+            let seconds = sample.seconds();
+            patch.slots[3] = SampleSlot {
+                sample: Some(sample),
+                settings: SlotSettings {
+                    key_follow: keyed,
+                    length_s: seconds,
+                    fade_out_s: 0.0,
+                    ..Default::default()
+                },
+            };
+            patch.to_kick.mute = true;
+            assert!(render_synth_bounce(&patch, SR).is_none(), "muted synth");
+            let after = render_kick_parts(&patch, SR);
+
+            assert_eq!(before.fixed.len(), after.fixed.len());
+            // The end fade runs twice on the bounce: compare up to it.
+            let n = before.fixed.len() - (END_FADE_SECONDS * SR) as usize;
+            for (a, b) in [(&before.fixed, &after.fixed), (&before.keyed, &after.keyed)] {
+                for i in 0..n {
+                    assert!((a.left[i] - b.left[i]).abs() < 1e-5, "{keyed} sample {i}");
+                    assert!((a.right[i] - b.right[i]).abs() < 1e-5);
+                }
+            }
+        }
     }
 
     #[test]

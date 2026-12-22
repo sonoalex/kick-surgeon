@@ -139,6 +139,7 @@ enum UiEvent {
     Loaded(usize, Result<kick_core::SampleRef, String>),
     Remove(usize),
     PhaseAlign,
+    BounceSynth,
     /// Move the module at this chain place one place earlier (-1) or later (+1).
     FxMove(usize, i32),
     FxRemove(usize),
@@ -211,6 +212,7 @@ impl Model for UiData {
             UiEvent::Loaded(slot, result) => kick_tab::loaded(cx, self, *slot, result),
             UiEvent::Remove(slot) => kick_tab::remove(cx, self, *slot),
             UiEvent::PhaseAlign => kick_tab::phase_align(cx, self),
+            UiEvent::BounceSynth => kick_tab::bounce_synth(cx, self),
             UiEvent::FxMove(place, dir) => fx_tab::move_module(cx, self, *place, *dir),
             UiEvent::FxRemove(place) => fx_tab::remove_module(cx, self, *place),
             UiEvent::FxAdd(m) => fx_tab::add_module(cx, self, *m),
@@ -645,7 +647,14 @@ fn legend(cx: &mut Context, color: Rgb, text: &str) {
 
 fn layer_mix(cx: &mut Context) {
     VStack::new(cx, |cx| {
-        Label::new(cx, "LAYER MIX").class("meta");
+        HStack::new(cx, |cx| {
+            Label::new(cx, "LAYER MIX").class("meta");
+            Element::new(cx).width(Stretch(1.0));
+            kick_tab::bounce_chip(cx);
+        })
+        .height(Auto)
+        .child_top(Stretch(1.0))
+        .child_bottom(Stretch(1.0));
         HStack::new(cx, |cx| {
             strip(
                 cx,

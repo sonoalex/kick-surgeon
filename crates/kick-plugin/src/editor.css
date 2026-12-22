@@ -926,6 +926,36 @@ param-slider.fade-slider label {
  * fires when the click lands on the container itself. Everything inside a clickable container
  * ignores the mouse, so the whole container is the target. */
 
+.root .chip.primary-chip {
+    background-color: #395fff;
+    color: #ffffff;
+}
+
+.root .chip.primary-chip:hover {
+    background-color: #4d70ff;
+}
+
+.root .chip.mini-chip {
+    height: 18px;
+    border-radius: 9px;
+    font-size: 11;
+    child-left: 8px;
+    child-right: 8px;
+}
+
+.root .drag-out:hover {
+    background-color: #4d70ff;
+}
+
+.root .drag-out.dragging {
+    background-color: #2b4ad8;
+}
+
+.root .export-status {
+    width: auto;
+    max-width: 420px;
+}
+
 .power-knob,
 .chain-chip label,
 .chain-chip .dot,

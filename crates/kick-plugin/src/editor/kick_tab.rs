@@ -2,7 +2,7 @@
 //! for the selected slot, and the summed kick.
 
 use kick_core::sampler::{add_sample_layer, best_alignment};
-use kick_core::{load_sample, render_kick, KickPatch, SampleRef};
+use kick_core::{load_sample, render_kick, render_synth_bounce, KickPatch, Sample, SampleRef};
 use nih_plug::prelude::{util, BoolParam, EnumParam, FloatParam, Params};
 use nih_plug_vizia::vizia::prelude::*;
 use nih_plug_vizia::widgets::{ParamEvent, ParamSlider, RawParamEvent};
@@ -192,6 +192,83 @@ pub fn loaded(
     } else {
         String::new()
     };
+}
+
+/// Renders the synth into the next free slot (fresh settings, its full length, no extra
+/// fade, key follow as the synth's). The synth keeps playing, so the next layer can be
+/// designed against the bounced one (until it changes, the two play the same sound).
+pub fn bounce_synth(cx: &mut EventContext, data: &mut UiData) {
+    let params = data.params.clone();
+    let Some(target) = params
+        .samples
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .first_free()
+    else {
+        data.message = "All 12 slots are in use: remove a sample to bounce the synth.".into();
+        data.export_status = data.message.clone();
+        return;
+    };
+    let sr = Some(data.shared.sample_rate())
+        .filter(|&r| r > 0.0)
+        .unwrap_or(crate::export::FALLBACK_RATE);
+    let Some(kick) = render_synth_bounce(&params.patch(), sr) else {
+        data.message = "The synth is silent (muted or all layers off): nothing to bounce.".into();
+        data.export_status = data.message.clone();
+        return;
+    };
+    let bounces = {
+        let bank = params.samples.read().unwrap_or_else(|e| e.into_inner());
+        bank.slots
+            .iter()
+            .flatten()
+            .filter(|s| s.name.starts_with("Synth bounce"))
+            .count()
+    };
+    let name = format!("Synth bounce {}", bounces + 1);
+    let sample: SampleRef = Sample::new(name.clone(), sr, kick.left, kick.right).into();
+    let length_ms = (sample.seconds() * 1000.0).min(3000.0);
+    params
+        .samples
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .slots[target] = Some(sample);
+
+    let slot = &params.slots[target];
+    for (_, ptr, _) in slot.param_map() {
+        // SAFETY: the pointer comes from `params`, which outlives this call.
+        let default = unsafe { ptr.default_normalized_value() };
+        cx.emit(RawParamEvent::BeginSetParameter(ptr));
+        cx.emit(RawParamEvent::SetParameterNormalized(ptr, default));
+        cx.emit(RawParamEvent::EndSetParameter(ptr));
+    }
+    set_float(cx, &slot.length_ms, length_ms);
+    set_float(cx, &slot.fade_out_ms, 0.0);
+    set_bool(cx, &slot.key_follow, params.key_follow.value());
+
+    data.selected = Selected::Slot(target);
+    data.message = format!(
+        "{name} in slot {:02}. The synth still plays: change it for the next layer (M on the \
+         Synth row to hear the bounce alone).",
+        target + 1
+    );
+    // Also in the tab bar, seen from the Synth tab too.
+    data.export_status = format!(
+        "Synth bounced to slot {:02} · now change the synth for the next layer",
+        target + 1
+    );
+}
+
+fn set_float(cx: &mut EventContext, p: &FloatParam, v: f32) {
+    cx.emit(ParamEvent::BeginSetParameter(p).upcast());
+    cx.emit(ParamEvent::SetParameter(p, v).upcast());
+    cx.emit(ParamEvent::EndSetParameter(p).upcast());
+}
+
+fn set_bool(cx: &mut EventContext, p: &BoolParam, v: bool) {
+    cx.emit(ParamEvent::BeginSetParameter(p).upcast());
+    cx.emit(ParamEvent::SetParameter(p, v).upcast());
+    cx.emit(ParamEvent::EndSetParameter(p).upcast());
 }
 
 /// New audio for a slot (the dice), keeping its settings; the length follows the sample.
@@ -482,6 +559,7 @@ fn synth_row(cx: &mut Context, params: Arc<KickforgeParams>, compact: bool) {
                     .background_color(theme::css(color));
                 Label::new(cx, "Synth").class("row-name");
                 Element::new(cx).width(Stretch(1.0));
+                bounce_chip(cx);
                 if compact {
                     row_buttons(
                         cx,
@@ -490,8 +568,6 @@ fn synth_row(cx: &mut Context, params: Arc<KickforgeParams>, compact: bool) {
                         |p| &p.synth_lock,
                         |p| &p.key_follow,
                     );
-                } else {
-                    Label::new(cx, "SYNTH TAB").class("meta");
                 }
             })
             .height(Pixels(20.0))
@@ -695,6 +771,24 @@ fn inspector_title(cx: &mut Context, color: Rgb, name: &str, note: &str) {
     .child_bottom(Stretch(1.0));
 }
 
+/// Small "Bounce" button for the Synth row and the Synth tab.
+pub(super) fn bounce_chip(cx: &mut Context) {
+    Label::new(cx, "Bounce ↓")
+        .class("chip")
+        .class("button")
+        .class("primary-chip")
+        .class("mini-chip")
+        .cursor(CursorIcon::Hand)
+        .on_press(|cx| cx.emit(UiEvent::BounceSynth))
+        .tooltip(|cx| {
+            Label::new(
+                cx,
+                "Bounce synth to slot: render the synth into the next free slot. The synth \
+                 keeps playing: change it to make the next layer",
+            );
+        });
+}
+
 fn synth_inspector(cx: &mut Context) {
     VStack::new(cx, |cx| {
         inspector_title(cx, theme::TEXT_SOFT, "Synth", "SYNTH LAYERS");
@@ -704,11 +798,35 @@ fn synth_inspector(cx: &mut Context) {
              start at 0 ms; place the sample layers around them.",
         )
         .class("soon-text");
-        Label::new(cx, "Open the Synth tab")
-            .class("chip")
-            .class("button")
-            .cursor(CursorIcon::Hand)
-            .on_press(|cx| cx.emit(UiEvent::SetTab(super::Tab::Synth)));
+        HStack::new(cx, |cx| {
+            Label::new(cx, "Open the Synth tab")
+                .class("chip")
+                .class("button")
+                .cursor(CursorIcon::Hand)
+                .on_press(|cx| cx.emit(UiEvent::SetTab(super::Tab::Synth)));
+            Label::new(cx, "Bounce to slot")
+                .class("chip")
+                .class("button")
+                .class("primary-chip")
+                .cursor(CursorIcon::Hand)
+                .on_press(|cx| cx.emit(UiEvent::BounceSynth))
+                .tooltip(|cx| {
+                    Label::new(
+                        cx,
+                        "Render the synth into the next free slot. The synth keeps playing: \
+                         change it to make the next layer",
+                    );
+                });
+        })
+        .height(Auto)
+        .col_between(Pixels(8.0));
+        Label::new(
+            cx,
+            "Bounce to slot freezes the synth as a sample layer (solo a synth layer first to \
+             bounce only that one). Make a new synth sound, bounce again: several synth \
+             layers, each with its own placement, fades, pitch and filters.",
+        )
+        .class("soon-text");
         Label::new(
             cx,
             "Select a sample row to edit its volume, pitch, placement, filters and fades.",
