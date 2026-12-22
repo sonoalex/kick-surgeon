@@ -190,6 +190,8 @@ struct UiData {
 
     /// Randomise also rolls the unlocked slots' samples.
     roll_samples: bool,
+    /// Randomise style (index into `presets::STYLES`, 0 = Any).
+    rnd_style: usize,
     /// Undo / redo availability (the history itself is in `Shared`).
     can_undo: bool,
     can_redo: bool,
@@ -263,6 +265,7 @@ enum UiEvent {
     Undo,
     Redo,
     ToggleRollSamples,
+    RndStyleNext,
 }
 
 impl UiData {
@@ -341,6 +344,9 @@ impl Model for UiData {
         });
         event.map(|e, _| match e {
             UiEvent::ToggleRollSamples => self.roll_samples = !self.roll_samples,
+            UiEvent::RndStyleNext => {
+                self.rnd_style = (self.rnd_style + 1) % presets::STYLES.len();
+            }
             UiEvent::Undo => self.step_history(false),
             UiEvent::Redo => self.step_history(true),
             UiEvent::Hit => self.shared.hit.store(true, Ordering::Relaxed),
@@ -547,6 +553,7 @@ pub(crate) fn create(
             export_status: String::new(),
 
             roll_samples: false,
+            rnd_style: 0,
             can_undo: shared.history.lock().is_ok_and(|h| h.can_undo()),
             can_redo: shared.history.lock().is_ok_and(|h| h.can_redo()),
         }

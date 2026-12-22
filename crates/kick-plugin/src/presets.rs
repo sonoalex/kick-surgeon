@@ -701,6 +701,179 @@ const FX_SWITCHES: &[(&str, f32)] = &[
     ("fx_clip_on", 0.6),
 ];
 
+/// A Randomise style: the generic ranges above, with these overrides. Overrides name the
+/// same IDs as the generic tables (a test checks this), so a style only says what makes it
+/// different.
+pub struct Style {
+    pub name: &'static str,
+    /// What the style aims for (tooltip).
+    pub about: &'static str,
+    synth: &'static [Range],
+    levels: &'static [(&'static str, f32, f32)],
+    fx: &'static [Range],
+    fx_switches: &'static [(&'static str, f32)],
+    /// Chances: Click on, Rumble on, a triangle Body.
+    click_on: f32,
+    rumble_on: f32,
+    triangle: f32,
+    /// Rumble spaces to pick from (Room 0, Hall 1, Plate 2).
+    spaces: &'static [i32],
+}
+
+/// Randomise styles, "Any" first (the generic ranges as they are).
+pub const STYLES: &[Style] = &[
+    Style {
+        name: "Any",
+        about: "Every musical range: anything from minimal to industrial",
+        synth: &[],
+        levels: &[],
+        fx: &[],
+        fx_switches: &[],
+        click_on: 0.85,
+        rumble_on: 0.6,
+        triangle: 0.15,
+        spaces: &[0, 1, 2],
+    },
+    Style {
+        name: "Peak Time",
+        about: "Big-room techno: punchy, mid-length body, a clear click, some glue",
+        synth: &[
+            log("body_start", 250.0, 600.0),
+            log("body_end", 45.0, 56.0),
+            log("body_sweep", 15.0, 35.0),
+            log("body_decay", 250.0, 450.0),
+            lin("body_drive", 0.1, 0.5),
+            log("click_tone", 2500.0, 7000.0),
+        ],
+        levels: &[("click_level", -12.0, -4.0), ("rumble_level", -15.0, -9.0)],
+        fx: &[lin("fx_clip_gain", 2.0, 5.0), lin("fx_tr_attack", 1.0, 5.0)],
+        fx_switches: &[("fx_clip_on", 0.8), ("fx_glue_on", 0.5), ("fx_tr_on", 0.4)],
+        click_on: 0.95,
+        rumble_on: 0.5,
+        triangle: 0.1,
+        spaces: &[0, 1],
+    },
+    Style {
+        name: "Hard",
+        about: "Hard techno: high start, fast sweep, driven body, loud click, heavy clipping",
+        synth: &[
+            log("body_start", 400.0, 800.0),
+            log("body_end", 48.0, 62.0),
+            log("body_sweep", 12.0, 28.0),
+            log("body_decay", 180.0, 380.0),
+            lin("body_drive", 0.5, 0.8),
+            log("click_tone", 3000.0, 9000.0),
+        ],
+        levels: &[("click_level", -8.0, -3.0), ("rumble_level", -14.0, -8.0)],
+        fx: &[
+            lin("fx_drive", 0.4, 0.7),
+            lin("fx_clip_gain", 5.0, 8.0),
+            lin("fx_tr_attack", 3.0, 8.0),
+        ],
+        fx_switches: &[
+            ("fx_drive_on", 0.8),
+            ("fx_clip_on", 0.95),
+            ("fx_tr_on", 0.6),
+        ],
+        click_on: 1.0,
+        rumble_on: 0.35,
+        triangle: 0.25,
+        spaces: &[0, 2],
+    },
+    Style {
+        name: "Industrial",
+        about: "Distorted and dark: driven body and rumble, long tails, dull top",
+        synth: &[
+            log("body_end", 40.0, 52.0),
+            log("body_decay", 300.0, 700.0),
+            lin("body_drive", 0.4, 0.8),
+            lin("rumble_drive", 0.6, 0.9),
+            log("rumble_decay", 1.5, 3.5),
+        ],
+        levels: &[("rumble_level", -12.0, -7.0)],
+        fx: &[
+            lin("fx_drive", 0.5, 0.7),
+            lin("fx_eq_high", -4.0, 0.0),
+            log("fx_drive_tone", 1500.0, 4000.0),
+        ],
+        fx_switches: &[("fx_drive_on", 0.9), ("fx_eq_on", 0.5), ("fx_clip_on", 0.8)],
+        click_on: 0.7,
+        rumble_on: 0.95,
+        triangle: 0.35,
+        spaces: &[0, 2],
+    },
+    Style {
+        name: "Rumble",
+        about: "The rumble leads: a short body into a long, ducked, low-passed tail",
+        synth: &[
+            log("body_decay", 140.0, 300.0),
+            lin("rumble_send", 0.4, 0.6),
+            log("rumble_decay", 2.0, 3.5),
+            log("rumble_lowpass", 90.0, 200.0),
+            lin("rumble_duck", 0.7, 0.95),
+        ],
+        levels: &[("click_level", -18.0, -8.0), ("rumble_level", -10.0, -7.0)],
+        fx: &[lin("fx_glue_thresh", -24.0, -14.0)],
+        fx_switches: &[("fx_glue_on", 0.6)],
+        click_on: 0.7,
+        rumble_on: 1.0,
+        triangle: 0.1,
+        spaces: &[1, 2],
+    },
+    Style {
+        name: "Minimal",
+        about: "Short and clean: tight body, little drive, a crisp click, no rumble mostly",
+        synth: &[
+            log("body_start", 200.0, 500.0),
+            log("body_end", 48.0, 60.0),
+            log("body_decay", 140.0, 260.0),
+            lin("body_drive", 0.0, 0.2),
+            log("click_tone", 3000.0, 9000.0),
+            log("click_decay", 2.0, 10.0),
+        ],
+        levels: &[("click_level", -16.0, -6.0)],
+        fx: &[lin("fx_clip_gain", 1.0, 3.0)],
+        fx_switches: &[
+            ("fx_drive_on", 0.1),
+            ("fx_clip_on", 0.4),
+            ("fx_glue_on", 0.3),
+        ],
+        click_on: 0.9,
+        rumble_on: 0.15,
+        triangle: 0.05,
+        spaces: &[0],
+    },
+    Style {
+        name: "Deep / Dub",
+        about: "Low and round: slow sweep, long body, soft click, roomy rumble, darker top",
+        synth: &[
+            log("body_start", 180.0, 350.0),
+            log("body_end", 40.0, 48.0),
+            log("body_sweep", 25.0, 50.0),
+            lin("body_curve", 0.5, 0.7),
+            log("body_decay", 400.0, 700.0),
+            lin("body_drive", 0.0, 0.3),
+            log("click_tone", 1500.0, 4000.0),
+            log("rumble_lowpass", 90.0, 160.0),
+        ],
+        levels: &[("click_level", -18.0, -10.0)],
+        fx: &[lin("fx_eq_high", -4.0, -1.0)],
+        fx_switches: &[("fx_eq_on", 0.6), ("fx_drive_on", 0.2), ("fx_clip_on", 0.4)],
+        click_on: 0.75,
+        rumble_on: 0.7,
+        triangle: 0.05,
+        spaces: &[1, 2],
+    },
+];
+
+/// The style's range for a parameter, or the generic one.
+fn styled<'a>(generic: &'a Range, overrides: &'a [Range]) -> &'a Range {
+    overrides
+        .iter()
+        .find(|o| o.id == generic.id)
+        .unwrap_or(generic)
+}
+
 fn pick(rng: &mut fastrand::Rng, r: &Range) -> f32 {
     let u = rng.f32();
     if r.log {
@@ -741,7 +914,7 @@ pub fn replace_samples(state: &mut PluginState, samples: &[(usize, kick_core::Sa
 /// A new kick from `state`: the synth layers (unless the Synth row is locked), the FX chain,
 /// and the settings of every loaded, unlocked sample slot. Samples themselves, mutes, solos
 /// and the chain order stay.
-pub fn randomise(state: &mut PluginState, rng: &mut fastrand::Rng) {
+pub fn randomise(state: &mut PluginState, style: &Style, rng: &mut fastrand::Rng) {
     let set = |state: &mut PluginState, id: &str, v: ParamValue| {
         if state.params.contains_key(id) {
             state.params.insert(id.to_string(), v);
@@ -750,28 +923,52 @@ pub fn randomise(state: &mut PluginState, rng: &mut fastrand::Rng) {
 
     if !flag(state, "synth_lock") {
         for r in SYNTH_RANGES {
-            set(state, r.id, ParamValue::F32(pick(rng, r)));
+            set(
+                state,
+                r.id,
+                ParamValue::F32(pick(rng, styled(r, style.synth))),
+            );
         }
-        for (id, lo, hi) in SYNTH_LEVELS {
+        for &(id, lo, hi) in SYNTH_LEVELS {
+            let (_, lo, hi) = style
+                .levels
+                .iter()
+                .find(|l| l.0 == id)
+                .copied()
+                .unwrap_or((id, lo, hi));
             let db = lo + (hi - lo) * rng.f32();
             set(state, id, ParamValue::F32(util::db_to_gain(db)));
         }
         set(
             state,
             "body_wave",
-            ParamValue::I32((rng.f32() < 0.15) as i32),
+            ParamValue::I32((rng.f32() < style.triangle) as i32),
         );
         set(state, "click_source", ParamValue::I32(rng.bool() as i32));
-        set(state, "rumble_space", ParamValue::I32(rng.i32(0..3)));
-        set(state, "click_on", ParamValue::Bool(rng.f32() < 0.85));
-        set(state, "rumble_on", ParamValue::Bool(rng.f32() < 0.6));
+        let space = style.spaces[rng.usize(..style.spaces.len())];
+        set(state, "rumble_space", ParamValue::I32(space));
+        set(
+            state,
+            "click_on",
+            ParamValue::Bool(rng.f32() < style.click_on),
+        );
+        set(
+            state,
+            "rumble_on",
+            ParamValue::Bool(rng.f32() < style.rumble_on),
+        );
     }
 
     for r in FX_RANGES {
-        set(state, r.id, ParamValue::F32(pick(rng, r)));
+        set(state, r.id, ParamValue::F32(pick(rng, styled(r, style.fx))));
     }
-    for (id, chance) in FX_SWITCHES {
-        set(state, id, ParamValue::Bool(rng.f32() < *chance));
+    for &(id, chance) in FX_SWITCHES {
+        let chance = style
+            .fx_switches
+            .iter()
+            .find(|s| s.0 == id)
+            .map_or(chance, |s| s.1);
+        set(state, id, ParamValue::Bool(rng.f32() < chance));
     }
 
     for slot in 1..=kick_core::SLOTS {
@@ -842,43 +1039,96 @@ mod tests {
 
     use super::*;
 
-    /// Every factory edit names a real parameter, with a value in its range and type.
-    #[test]
-    fn factory_presets_are_valid() {
+    /// Every value in `state` names a real parameter, in its range and of its type.
+    fn assert_valid(state: &PluginState, label: &str) {
         let params = KickSurgeonParams::default();
         let map: BTreeMap<String, ParamPtr> = params
             .param_map()
             .into_iter()
             .map(|(id, ptr, _)| (id, ptr))
             .collect();
-        let presets = factory();
-        assert!(presets.len() >= 30, "{} factory presets", presets.len());
-        let default = default_state();
-        for p in &presets {
-            assert_eq!(p.state.params.len(), default.params.len(), "{}", p.name);
-            for (id, value) in &p.state.params {
-                let ptr = map.get(id).unwrap_or_else(|| panic!("{}: {id}", p.name));
-                // SAFETY: `params` outlives the pointers.
-                unsafe {
-                    match (ptr, value) {
-                        (ParamPtr::FloatParam(_), ParamValue::F32(v)) => {
-                            let n = ptr.preview_normalized(*v);
-                            let back = ptr.preview_plain(n);
-                            assert!(
-                                (back - v).abs() <= 1e-3 * v.abs().max(1.0),
-                                "{} {id}: {v} out of range ({back})",
-                                p.name
-                            );
-                        }
-                        (ParamPtr::BoolParam(_), ParamValue::Bool(_)) => {}
-                        (ParamPtr::EnumParam(_), ParamValue::I32(i)) => {
-                            let steps = ptr.step_count().unwrap_or(0) as i32;
-                            assert!((0..=steps).contains(i), "{} {id}: {i}", p.name);
-                        }
-                        _ => panic!("{} {id}: wrong type {value:?}", p.name),
+        assert_eq!(state.params.len(), map.len(), "{label}");
+        for (id, value) in &state.params {
+            let ptr = map.get(id).unwrap_or_else(|| panic!("{label}: {id}"));
+            // SAFETY: `params` outlives the pointers.
+            unsafe {
+                match (ptr, value) {
+                    (ParamPtr::FloatParam(_), ParamValue::F32(v)) => {
+                        let n = ptr.preview_normalized(*v);
+                        let back = ptr.preview_plain(n);
+                        assert!(
+                            (back - v).abs() <= 1e-3 * v.abs().max(1.0),
+                            "{label} {id}: {v} out of range ({back})"
+                        );
                     }
+                    (ParamPtr::BoolParam(_), ParamValue::Bool(_)) => {}
+                    (ParamPtr::EnumParam(_), ParamValue::I32(i)) => {
+                        let steps = ptr.step_count().unwrap_or(0) as i32;
+                        assert!((0..=steps).contains(i), "{label} {id}: {i}");
+                    }
+                    _ => panic!("{label} {id}: wrong type {value:?}"),
                 }
             }
+        }
+    }
+
+    #[test]
+    fn every_style_randomises_into_valid_states() {
+        let ids: Vec<&str> = SYNTH_RANGES
+            .iter()
+            .chain(FX_RANGES)
+            .map(|r| r.id)
+            .chain(SYNTH_LEVELS.iter().map(|l| l.0))
+            .chain(FX_SWITCHES.iter().map(|s| s.0))
+            .collect();
+        let mut rng = fastrand::Rng::with_seed(21);
+        for style in STYLES {
+            // Overrides only name parameters Randomise moves anyway.
+            for id in style
+                .synth
+                .iter()
+                .chain(style.fx)
+                .map(|r| r.id)
+                .chain(style.levels.iter().map(|l| l.0))
+                .chain(style.fx_switches.iter().map(|s| s.0))
+            {
+                assert!(ids.contains(&id), "{}: {id} is not randomised", style.name);
+            }
+            assert!(!style.spaces.is_empty() && style.spaces.iter().all(|s| (0..3).contains(s)));
+            for _ in 0..20 {
+                let mut state = default_state();
+                randomise(&mut state, style, &mut rng);
+                assert_valid(&state, style.name);
+            }
+        }
+    }
+
+    #[test]
+    fn a_style_keeps_to_its_ranges() {
+        let hard = STYLES.iter().find(|s| s.name == "Hard").unwrap();
+        let deep = STYLES.iter().find(|s| s.name == "Deep / Dub").unwrap();
+        let mut rng = fastrand::Rng::with_seed(4);
+        for _ in 0..50 {
+            let mut a = default_state();
+            randomise(&mut a, hard, &mut rng);
+            let mut b = default_state();
+            randomise(&mut b, deep, &mut rng);
+            let f = |s: &PluginState, id: &str| match s.params[id] {
+                ParamValue::F32(v) => v,
+                _ => panic!("{id}"),
+            };
+            assert!(f(&a, "body_drive") >= 0.5 && f(&b, "body_drive") <= 0.3);
+            assert!(f(&a, "body_end") >= 48.0 && f(&b, "body_end") <= 48.0 + 1e-3);
+        }
+    }
+
+    /// Every factory edit names a real parameter, with a value in its range and type.
+    #[test]
+    fn factory_presets_are_valid() {
+        let presets = factory();
+        assert!(presets.len() >= 30, "{} factory presets", presets.len());
+        for p in &presets {
+            assert_valid(&p.state, &p.name);
             // A preset clears the slots and keeps the window size out.
             assert!(p.state.fields.contains_key("samples"), "{}", p.name);
             assert!(!p.state.fields.contains_key(EDITOR_FIELD), "{}", p.name);
@@ -900,7 +1150,7 @@ mod tests {
             .insert("slot_vol_3".into(), ParamValue::F32(4.5));
         let before = state.clone();
         let mut rng = fastrand::Rng::with_seed(7);
-        randomise(&mut state, &mut rng);
+        randomise(&mut state, &STYLES[0], &mut rng);
         assert!(matches!(state.params["slot_vol_3"], ParamValue::F32(v) if v == 4.5));
         assert_ne!(
             format!("{:?}", state.params["body_start"]),
@@ -915,7 +1165,7 @@ mod tests {
             .params
             .insert("synth_lock".into(), ParamValue::Bool(true));
         let reference = locked.clone();
-        randomise(&mut locked, &mut rng);
+        randomise(&mut locked, &STYLES[0], &mut rng);
         for r in SYNTH_RANGES {
             assert_eq!(
                 format!("{:?}", locked.params[r.id]),

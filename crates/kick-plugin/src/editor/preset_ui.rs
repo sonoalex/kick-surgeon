@@ -87,7 +87,8 @@ pub fn select_side(data: &mut UiData, side: usize) {
 /// change (so it is one step, and a state applied later by the host cannot undo it).
 pub fn randomise(data: &mut UiData) {
     let mut state = presets::as_preset(data.gui.get_state());
-    presets::randomise(&mut state, &mut fastrand::Rng::new());
+    let style = &presets::STYLES[data.rnd_style];
+    presets::randomise(&mut state, style, &mut fastrand::Rng::new());
     let mut note = "LOCKED LAYERS KEPT";
     if data.roll_samples {
         let (rolled, errors) = super::library_ui::rolled_samples(data);
@@ -98,7 +99,11 @@ pub fn randomise(data: &mut UiData) {
         note = "NEW SAMPLES · LOCKED LAYERS KEPT";
     }
     data.gui.set_state(state);
-    show(data, "Randomised", note, None);
+    let name = match data.rnd_style {
+        0 => "Randomised".to_string(),
+        _ => format!("Randomised · {}", style.name),
+    };
+    show(data, &name, note, None);
 }
 
 pub fn start_saving(data: &mut UiData) {
@@ -227,6 +232,26 @@ fn browse_bar(cx: &mut Context) {
                 "New synth, FX and slot settings · layers with L (lock) on are kept",
             );
         });
+    Label::new(
+        cx,
+        UiData::rnd_style.map(|i| format!("{} ›", presets::STYLES[*i].name)),
+    )
+    .class("chip-button")
+    .class("button")
+    .class("style-chip")
+    .toggle_class("on", UiData::rnd_style.map(|i| *i > 0))
+    .cursor(CursorIcon::Hand)
+    .on_press(|cx| cx.emit(UiEvent::RndStyleNext))
+    .tooltip(|cx| {
+        VStack::new(cx, |cx| {
+            Label::new(cx, "Randomise style · click for the next one");
+            for style in presets::STYLES {
+                Label::new(cx, &format!("{}: {}", style.name, style.about));
+            }
+        })
+        .height(Auto)
+        .width(Auto);
+    });
     Label::new(cx, "+ Samples")
         .class("chip-button")
         .class("button")

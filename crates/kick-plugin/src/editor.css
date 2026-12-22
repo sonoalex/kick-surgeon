@@ -1007,6 +1007,12 @@ button.tab label {
     color: #141416;
 }
 
+/* A lit button stays light on hover (the generic hover is dark, which hid the dark text). */
+.root .chip-button.button.on:hover {
+    background-color: #ffffff;
+    color: #141416;
+}
+
 /* Bottom bar: smaller buttons. */
 .root .footer .chip-button {
     height: 30px;
@@ -1023,6 +1029,10 @@ button.tab label {
 
 .root .footer .vrule {
     height: 20px;
+}
+
+.root .chip-button.style-chip {
+    min-width: 96px;
 }
 
 .power-knob,
