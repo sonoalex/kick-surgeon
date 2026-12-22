@@ -98,12 +98,45 @@ pub fn randomise(data: &mut UiData) {
         }
         note = "NEW SAMPLES · LOCKED LAYERS KEPT";
     }
+    let chaos = chaos_of(data);
+    presets::chaos(&mut state, chaos, &mut fastrand::Rng::new());
+    if chaos.any() {
+        note = if data.roll_samples {
+            "NEW SAMPLES · CHAOS · LOCKED LAYERS KEPT"
+        } else {
+            "CHAOS · LOCKED LAYERS KEPT"
+        };
+    }
     data.gui.set_state(state);
     let name = match data.rnd_style {
         0 => "Randomised".to_string(),
         _ => format!("Randomised · {}", style.name),
     };
     show(data, &name, note, None);
+}
+
+fn chaos_of(data: &UiData) -> presets::Chaos {
+    chaos_from(data.chaos)
+}
+
+fn chaos_from(bits: u8) -> presets::Chaos {
+    presets::Chaos {
+        pitch: bits & 1 != 0,
+        fx: bits & 2 != 0,
+    }
+}
+
+/// CHAOS dice: rolls only what CHAOS controls, the rest of the kick stays.
+pub fn chaos_roll(data: &mut UiData) {
+    let chaos = chaos_of(data);
+    if !chaos.any() {
+        data.message = "Turn CHAOS on first (Pitch, FX or both)".into();
+        return;
+    }
+    let mut state = presets::as_preset(data.gui.get_state());
+    presets::chaos(&mut state, chaos, &mut fastrand::Rng::new());
+    data.gui.set_state(state);
+    data.message = format!("CHAOS dice · {}", chaos.label());
 }
 
 pub fn start_saving(data: &mut UiData) {
@@ -252,6 +285,48 @@ fn browse_bar(cx: &mut Context) {
         .height(Auto)
         .width(Auto);
     });
+    Label::new(
+        cx,
+        UiData::chaos.map(|b| match *b {
+            0 => "Chaos".to_string(),
+            3 => "Chaos · Both".to_string(),
+            b => format!("Chaos · {}", chaos_from(b).label()),
+        }),
+    )
+    .class("chip-button")
+    .class("button")
+    .class("chaos-chip")
+    .toggle_class("on", UiData::chaos.map(|b| *b != 0))
+    .cursor(CursorIcon::Hand)
+    .on_press(|cx| cx.emit(UiEvent::ChaosNext))
+    .tooltip(|cx| {
+        VStack::new(cx, |cx| {
+            Label::new(
+                cx,
+                "CHAOS: extra rolls on top of Randomise · click: Off, Pitch, FX, both",
+            );
+            Label::new(cx, "Pitch: every unlocked sample slot -3 to +3 semitones");
+            Label::new(
+                cx,
+                "FX: the chain's modules in a new order (a Limiter stays last), new settings",
+            );
+        })
+        .height(Auto)
+        .width(Auto);
+    });
+    Label::new(cx, "↻")
+        .class("round")
+        .class("button")
+        .class("chaos-roll")
+        .toggle_class("off", UiData::chaos.map(|b| *b == 0))
+        .cursor(CursorIcon::Hand)
+        .on_press(|cx| cx.emit(UiEvent::ChaosRoll))
+        .tooltip(|cx| {
+            Label::new(
+                cx,
+                "CHAOS dice: rolls only what CHAOS controls, the rest of the kick stays",
+            );
+        });
     Label::new(cx, "+ Samples")
         .class("chip-button")
         .class("button")

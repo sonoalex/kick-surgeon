@@ -977,13 +977,85 @@ pub fn randomise(state: &mut PluginState, style: &Style, rng: &mut fastrand::Rng
         }
         let id = |name: &str| format!("slot_{name}_{slot}");
         set(state, &id("vol"), ParamValue::F32(-12.0 + 12.0 * rng.f32()));
-        set(
-            state,
-            &id("pitch"),
-            ParamValue::F32((rng.f32() * 6.0 - 3.0).round()),
-        );
+        // Pitch is CHAOS's (off: a fresh kick plays its samples at their own pitch).
+        set(state, &id("pitch"), ParamValue::F32(0.0));
         set(state, &id("start"), ParamValue::F32(rng.f32() * 12.0));
         set(state, &id("drive"), ParamValue::F32(rng.f32() * 0.5));
+    }
+}
+
+/// CHAOS: extra rolls on top of Randomise, or on their own (CHAOS dice).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Chaos {
+    /// Every unlocked sample slot rolls -3 to +3 semitones.
+    pub pitch: bool,
+    /// The FX chain plays its modules in a new order (a Limiter stays last), with new
+    /// settings in each.
+    pub fx: bool,
+}
+
+impl Chaos {
+    pub fn any(self) -> bool {
+        self.pitch || self.fx
+    }
+
+    /// "Pitch + FX", "Pitch", "FX" or "Off".
+    pub fn label(self) -> &'static str {
+        match (self.pitch, self.fx) {
+            (true, true) => "Pitch + FX",
+            (true, false) => "Pitch",
+            (false, true) => "FX",
+            (false, false) => "Off",
+        }
+    }
+}
+
+/// Number of places in the FX chain (`fx_order_1`..).
+const FX_PLACES: usize = 7;
+/// `FxSlot` indices as stored in a state.
+const FX_EMPTY: i32 = 0;
+const FX_LIMITER: i32 = 7;
+
+/// Applies the CHAOS rolls that are on, and only those: the rest of `state` stays.
+pub fn chaos(state: &mut PluginState, chaos: Chaos, rng: &mut fastrand::Rng) {
+    if chaos.pitch {
+        for slot in 1..=kick_core::SLOTS {
+            let id = format!("slot_pitch_{slot}");
+            if !flag(state, &format!("slot_lock_{slot}")) && state.params.contains_key(&id) {
+                let st = rng.i32(-3..=3) as f32;
+                state.params.insert(id, ParamValue::F32(st));
+            }
+        }
+    }
+    if chaos.fx {
+        let ids: Vec<String> = (1..=FX_PLACES).map(|i| format!("fx_order_{i}")).collect();
+        let modules: Vec<i32> = ids
+            .iter()
+            .filter_map(|id| match state.params.get(id) {
+                Some(ParamValue::I32(m)) if *m != FX_EMPTY => Some(*m),
+                _ => None,
+            })
+            .collect();
+        // Shuffle the modules in the chain; a limiter keeps the end so the level stays safe.
+        let limiter = modules.contains(&FX_LIMITER);
+        let mut order: Vec<i32> = modules.into_iter().filter(|m| *m != FX_LIMITER).collect();
+        rng.shuffle(&mut order);
+        if limiter {
+            order.push(FX_LIMITER);
+        }
+        for (i, id) in ids.iter().enumerate() {
+            if state.params.contains_key(id) {
+                let m = order.get(i).copied().unwrap_or(FX_EMPTY);
+                state.params.insert(id.clone(), ParamValue::I32(m));
+            }
+        }
+        for r in FX_RANGES {
+            if state.params.contains_key(r.id) {
+                state
+                    .params
+                    .insert(r.id.to_string(), ParamValue::F32(pick(rng, r)));
+            }
+        }
     }
 }
 
@@ -1101,6 +1173,100 @@ mod tests {
                 assert_valid(&state, style.name);
             }
         }
+    }
+
+    fn order(state: &PluginState) -> Vec<i32> {
+        (1..=FX_PLACES)
+            .map(|i| match state.params[&format!("fx_order_{i}")] {
+                ParamValue::I32(m) => m,
+                ref v => panic!("{v:?}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn chaos_rolls_only_what_is_on() {
+        let mut rng = fastrand::Rng::with_seed(9);
+        let before = default_state();
+        let mut state = before.clone();
+        chaos(&mut state, Chaos::default(), &mut rng);
+        assert_eq!(format!("{state:?}"), format!("{before:?}"));
+
+        // Pitch: whole semitones in -3..=3, locked slots kept, nothing else moves.
+        let mut state = before.clone();
+        state
+            .params
+            .insert("slot_lock_2".into(), ParamValue::Bool(true));
+        let reference = state.clone();
+        let mut moved = false;
+        for _ in 0..10 {
+            chaos(
+                &mut state,
+                Chaos {
+                    pitch: true,
+                    fx: false,
+                },
+                &mut rng,
+            );
+            for slot in 1..=kick_core::SLOTS {
+                let ParamValue::F32(st) = state.params[&format!("slot_pitch_{slot}")] else {
+                    panic!()
+                };
+                assert!(st.fract() == 0.0 && (-3.0..=3.0).contains(&st));
+                moved |= st != 0.0;
+                if slot == 2 {
+                    assert_eq!(st, 0.0);
+                }
+            }
+        }
+        assert!(moved);
+        for (id, v) in &state.params {
+            if !id.starts_with("slot_pitch_") {
+                assert_eq!(
+                    format!("{v:?}"),
+                    format!("{:?}", reference.params[id]),
+                    "{id}"
+                );
+            }
+        }
+        assert_valid(&state, "chaos pitch");
+
+        // FX: the same modules in a new order, the limiter last, empties at the end.
+        let mut state = before.clone();
+        let mut chain = order(&state);
+        chain.sort();
+        let mut orders = std::collections::HashSet::new();
+        for _ in 0..20 {
+            chaos(
+                &mut state,
+                Chaos {
+                    pitch: false,
+                    fx: true,
+                },
+                &mut rng,
+            );
+            let o = order(&state);
+            let mut sorted = o.clone();
+            sorted.sort();
+            assert_eq!(sorted, chain);
+            let used: Vec<_> = o.iter().filter(|m| **m != FX_EMPTY).collect();
+            if chain.contains(&FX_LIMITER) {
+                assert_eq!(**used.last().unwrap(), FX_LIMITER);
+            }
+            orders.insert(o);
+            assert_valid(&state, "chaos fx");
+        }
+        assert!(orders.len() > 3, "{orders:?}");
+    }
+
+    #[test]
+    fn randomise_leaves_pitch_to_chaos() {
+        let mut state = default_state();
+        state
+            .params
+            .insert("slot_pitch_4".into(), ParamValue::F32(2.0));
+        randomise(&mut state, &STYLES[0], &mut fastrand::Rng::with_seed(3));
+        assert!(matches!(state.params["slot_pitch_4"], ParamValue::F32(v) if v == 0.0));
     }
 
     #[test]

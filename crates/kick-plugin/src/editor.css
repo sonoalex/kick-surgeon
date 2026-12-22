@@ -39,7 +39,7 @@
 }
 
 .root .preset {
-    width: 220px;
+    width: 184px;
     height: 44px;
     border-radius: 22px;
     background-color: #1a1a1d;
@@ -1031,8 +1031,26 @@ button.tab label {
     height: 20px;
 }
 
-.root .chip-button.style-chip {
-    min-width: 96px;
+/* Header buttons: tighter, so the whole preset bar fits beside the logo. */
+.root .header .chip-button {
+    child-left: 12px;
+    child-right: 12px;
+}
+
+.root .chaos-roll.off {
+    color: #55555c;
+}
+
+/* The drag-out in the bottom bar: the bar's size, still the blue primary action. */
+.root .footer .drag-out {
+    width: auto;
+    height: 30px;
+    border-radius: 15px;
+    font-size: 12;
+    child-left: 14px;
+    child-right: 14px;
+    child-top: 1s;
+    child-bottom: 1s;
 }
 
 .power-knob,

@@ -101,9 +101,19 @@ layers, so loading one empties the slots.
 - **A / B**: two sounds to compare. Switching keeps the side you leave; the first switch to
   B copies A.
 - **Randomise** makes a new kick from the current one: synth layers (kept in musical
-  ranges), FX knobs and switches, and each loaded slot's volume, pitch, start and drive.
-  Layers with **L** (lock) on are kept: the Synth row and each sample slot have one. Mutes,
-  solos, the samples and the chain order are never touched.
+  ranges), FX knobs and switches, and each loaded slot's volume, start and drive (pitch back
+  to 0). Layers with **L** (lock) on are kept: the Synth row and each sample slot have one.
+  Mutes and solos are never touched; the samples and the chain order only with the options
+  below.
+- **Style** (the chip after Randomise; click for the next): Any, Peak Time, Hard,
+  Industrial, Rumble, Minimal, Deep / Dub. Each narrows the ranges Randomise uses.
+- **+ Samples**: Randomise also gives every loaded, unlocked slot a new sample from its own
+  library category. A sample comes back only after the rest of its category, never within 5
+  rolls.
+- **Chaos** (click: Off, Pitch, FX, Both) adds rolls on top of Randomise. *Pitch*: each
+  unlocked sample slot -3 to +3 semitones. *FX*: the chain's modules in a new order (a
+  Limiter stays last) with new settings. **↻** rolls only what Chaos controls and keeps the
+  rest of the kick.
 
 Loading a preset, A/B and Randomise each restore the whole state at once, so the host sees
 one change (its undo and automation follow).

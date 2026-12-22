@@ -192,6 +192,8 @@ struct UiData {
     roll_samples: bool,
     /// Randomise style (index into `presets::STYLES`, 0 = Any).
     rnd_style: usize,
+    /// CHAOS rolls, on top of Randomise and with their own dice: bit 0 pitch, bit 1 FX.
+    chaos: u8,
     /// Undo / redo availability (the history itself is in `Shared`).
     can_undo: bool,
     can_redo: bool,
@@ -256,7 +258,7 @@ enum UiEvent {
     Dice(usize),
     /// New audio for a slot, keeping its settings (the dice).
     Replaced(usize, Result<kick_core::SampleRef, String>),
-    /// The mouse went down on "Drag kick to DAW".
+    /// The mouse went down on "Drag to DAW".
     DragOutArm,
     ExportWav,
     /// The save dialog of `ExportWav` returned this path.
@@ -266,6 +268,10 @@ enum UiEvent {
     Redo,
     ToggleRollSamples,
     RndStyleNext,
+    /// Off, Pitch, FX, Pitch + FX, Off...
+    ChaosNext,
+    /// CHAOS dice: only what CHAOS controls.
+    ChaosRoll,
 }
 
 impl UiData {
@@ -333,6 +339,7 @@ impl Model for UiData {
                     | UiEvent::PresetStep(_)
                     | UiEvent::AbSelect(_)
                     | UiEvent::Randomise
+                    | UiEvent::ChaosRoll
                     | UiEvent::FxMove(..)
                     | UiEvent::FxRemove(_)
                     | UiEvent::FxAdd(_)
@@ -344,6 +351,10 @@ impl Model for UiData {
         });
         event.map(|e, _| match e {
             UiEvent::ToggleRollSamples => self.roll_samples = !self.roll_samples,
+            UiEvent::ChaosNext => {
+                self.chaos = (self.chaos + 1) % 4;
+            }
+            UiEvent::ChaosRoll => preset_ui::chaos_roll(self),
             UiEvent::RndStyleNext => {
                 self.rnd_style = (self.rnd_style + 1) % presets::STYLES.len();
             }
@@ -554,6 +565,7 @@ pub(crate) fn create(
 
             roll_samples: false,
             rnd_style: 0,
+            chaos: 0,
             can_undo: shared.history.lock().is_ok_and(|h| h.can_undo()),
             can_redo: shared.history.lock().is_ok_and(|h| h.can_redo()),
         }
@@ -615,15 +627,10 @@ fn header(cx: &mut Context) {
             .child_right(Stretch(1.0))
             .child_top(Stretch(1.0))
             .child_bottom(Stretch(1.0));
-
-        HStack::new(cx, export_ui::drag_control)
-            .width(Auto)
-            .col_between(Pixels(8.0))
-            .child_top(Stretch(1.0))
-            .child_bottom(Stretch(1.0));
     })
+    .class("header")
     .height(Pixels(48.0))
-    .col_between(Pixels(16.0));
+    .col_between(Pixels(12.0));
 }
 
 fn tab_bar(cx: &mut Context) {
@@ -713,6 +720,7 @@ fn footer(cx: &mut Context) {
             .width(Stretch(1.0))
             .text_wrap(false);
 
+        export_ui::drag_control(cx);
         export_ui::file_controls(cx);
         Element::new(cx).class("vrule");
         Label::new(cx, "SPACE = HIT")

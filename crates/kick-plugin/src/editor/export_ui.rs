@@ -1,5 +1,4 @@
-//! Export controls (M6): "Drag kick to DAW" in the header, "Export…" and "Reveal" in the
-//! bottom bar.
+//! Export controls (M6), all in the bottom bar: "Drag to DAW", "Export…" and "Reveal".
 //!
 //! The drag pill arms on mouse-down; once the mouse has moved a few pixels with the button
 //! still down, the kick is written to the Exports folder and handed to the system's
@@ -35,9 +34,9 @@ pub fn file_controls(cx: &mut Context) {
         });
 }
 
-/// The "Drag kick to DAW" pill (header).
+/// The "Drag to DAW" pill (bottom bar).
 pub fn drag_control(cx: &mut Context) {
-    Label::new(cx, "Drag kick to DAW")
+    Label::new(cx, "Drag to DAW")
         .class("drag-out")
         .toggle_class("dragging", UiData::drag_armed.map(Option::is_some))
         .cursor(CursorIcon::Hand)
