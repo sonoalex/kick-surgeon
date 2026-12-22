@@ -1,0 +1,51 @@
+name: Bug report
+description: Something crashes, misbehaves in a DAW or sounds wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for testing Kick Surgeon. The more precise the steps, the faster the fix.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+      placeholder: |
+        1. Loaded the "Hard / ..." preset
+        2. Dragged a sample onto slot 3
+        3. The window froze
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Kick Surgeon version
+      description: Shown under the logo in the window, e.g. 0.9.0-beta.1.
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format
+      options: [VST3, CLAP, Standalone app]
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: DAW and version
+      placeholder: Ableton Live 12.1, Bitwig 5.2, Reaper 7.x...
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 15.2 on Apple Silicon
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files
+      description: >
+        If it is about a sound, attach the exported WAV or the preset (.kspreset from your
+        Presets folder). For a crash in a DAW, attach the crash report if there is one.

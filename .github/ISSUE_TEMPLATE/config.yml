@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Manual
+    url: https://github.com/sonoalex/kick-surgeon/blob/main/docs/MANUAL.md
+    about: How every control works.

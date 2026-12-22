@@ -1,0 +1,20 @@
+name: Feature request
+description: An idea for Kick Surgeon.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The kick you are trying to make, or the step in your workflow that is slow today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Kick Surgeon help?
+  - type: textarea
+    id: refs
+    attributes:
+      label: Examples
+      description: Tracks, tools or screenshots that show what you mean (optional).

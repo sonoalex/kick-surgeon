@@ -300,7 +300,7 @@ impl KickSurgeon {
 impl Plugin for KickSurgeon {
     const NAME: &'static str = "Kick Surgeon";
     const VENDOR: &'static str = "Kick Surgeon";
-    const URL: &'static str = "https://github.com/kicksurgeon/kicksurgeon";
+    const URL: &'static str = "https://github.com/sonoalex/kick-surgeon";
     const EMAIL: &'static str = "";
     /// Saved in every state (`PluginState::version`). A state from an older version that needs
     /// changes before it loads goes through `filter_state`; see `compat.rs` for the rules.
@@ -486,8 +486,10 @@ impl Plugin for KickSurgeon {
 impl ClapPlugin for KickSurgeon {
     const CLAP_ID: &'static str = "dev.kicksurgeon.kicksurgeon";
     const CLAP_DESCRIPTION: Option<&'static str> = Some("Open-source techno kick builder");
-    const CLAP_MANUAL_URL: Option<&'static str> = Some(Self::URL);
-    const CLAP_SUPPORT_URL: Option<&'static str> = None;
+    const CLAP_MANUAL_URL: Option<&'static str> =
+        Some("https://github.com/sonoalex/kick-surgeon/blob/main/docs/MANUAL.md");
+    const CLAP_SUPPORT_URL: Option<&'static str> =
+        Some("https://github.com/sonoalex/kick-surgeon/issues");
     const CLAP_FEATURES: &'static [ClapFeature] = &[
         ClapFeature::Instrument,
         ClapFeature::Synthesizer,
