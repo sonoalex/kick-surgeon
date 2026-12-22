@@ -20,6 +20,7 @@ mod dragout;
 mod editor;
 mod export;
 mod fx_params;
+mod history;
 mod latency;
 mod library;
 mod params;
@@ -81,6 +82,10 @@ pub struct Shared {
     sample_rate_bits: AtomicU32,
     /// The latest output, for the editor's live spectrum.
     pub scope: Scope,
+    /// Undo / redo of the whole kick. Kept here, not in the editor, so it survives closing
+    /// and reopening the window (for the plugin's lifetime; it is not saved in the project).
+    /// Only the GUI thread touches it.
+    pub history: Mutex<history::History<history::Snapshot>>,
 }
 
 /// Samples the [`Scope`] keeps (a power of two).

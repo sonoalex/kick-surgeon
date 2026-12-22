@@ -997,6 +997,10 @@ button.tab label {
     child-bottom: 1s;
 }
 
+.root .chip-button.history.off {
+    color: #55555c;
+}
+
 .power-knob,
 .chain-chip label,
 .chain-chip .dot,

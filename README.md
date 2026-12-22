@@ -108,6 +108,12 @@ layers, so loading one empties the slots.
 Loading a preset, A/B and Randomise each restore the whole state at once, so the host sees
 one change (its undo and automation follow).
 
+**Undo / redo** (⌘Z / ⇧⌘Z, Ctrl+Z / Ctrl+Y, or the buttons in the bottom bar) steps the whole
+kick back and forward: every parameter and the loaded samples, including Randomise, presets,
+A/B, sample loads and bounces. Changes within 0.4 s make one step; 100 steps are kept for as
+long as the plugin is loaded (closing the window keeps them; they are not saved in the
+project).
+
 ## Sample library
 
 **Library** in the Layers tab opens the panel in place of the inspector:

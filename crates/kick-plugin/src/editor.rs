@@ -7,11 +7,12 @@
 use nih_plug::prelude::{util, BoolParam, Editor, Enum, EnumParam, FloatParam, GuiContext, Param};
 use nih_plug_vizia::vizia::prelude::*;
 use nih_plug_vizia::widgets::param_base::ParamWidgetBase;
-use nih_plug_vizia::widgets::{ParamEvent, ResizeHandle};
+use nih_plug_vizia::widgets::{ParamEvent, RawParamEvent, ResizeHandle};
 use nih_plug_vizia::{assets, create_vizia_editor, ViziaState, ViziaTheming};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
+use crate::history::Snapshot;
 use crate::library::{self, Item};
 use crate::params::LayerSwitches;
 use crate::presets::{self, Preset};
@@ -186,6 +187,10 @@ struct UiData {
     last_export: Option<PathBuf>,
     /// The last export's result, shown in the tab bar.
     export_status: String,
+
+    /// Undo / redo availability (the history itself is in `Shared`).
+    can_undo: bool,
+    can_redo: bool,
 }
 
 enum UiEvent {
@@ -253,11 +258,87 @@ enum UiEvent {
     /// The save dialog of `ExportWav` returned this path.
     ExportPicked(PathBuf),
     RevealExport,
+    Undo,
+    Redo,
+}
+
+impl UiData {
+    /// Remembers the state before a change, for undo.
+    fn record(&mut self) {
+        let params = self.params.clone();
+        let mut history = self
+            .shared
+            .history
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        history.record(|| Snapshot::capture(&params), std::time::Instant::now());
+        (self.can_undo, self.can_redo) = (history.can_undo(), history.can_redo());
+    }
+
+    fn step_history(&mut self, redo: bool) {
+        let current = Snapshot::capture(&self.params);
+        let mut history = self
+            .shared
+            .history
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let target = if redo {
+            history.redo(current)
+        } else {
+            history.undo(current)
+        };
+        (self.can_undo, self.can_redo) = (history.can_undo(), history.can_redo());
+        drop(history);
+        match target {
+            Some(state) => {
+                state.restore(&self.params, &*self.gui);
+                self.export_status = if redo { "Redo" } else { "Undo" }.into();
+            }
+            None => {
+                self.export_status = if redo {
+                    "Nothing to redo"
+                } else {
+                    "Nothing to undo"
+                }
+                .into();
+            }
+        }
+    }
 }
 
 impl Model for UiData {
     fn event(&mut self, cx: &mut EventContext, event: &mut Event) {
+        // Undo points: before any parameter gesture, and before actions that change the kick
+        // without one (samples, presets, A/B, Randomise...).
+        event.map(|e: &RawParamEvent, _| {
+            if matches!(e, RawParamEvent::BeginSetParameter(_)) {
+                self.record();
+            }
+        });
+        event.map(|e: &UiEvent, _| {
+            if matches!(
+                e,
+                UiEvent::Loaded(..)
+                    | UiEvent::Replaced(..)
+                    | UiEvent::Remove(_)
+                    | UiEvent::BounceSynth
+                    | UiEvent::PhaseAlign
+                    | UiEvent::PresetLoad(_)
+                    | UiEvent::PresetStep(_)
+                    | UiEvent::AbSelect(_)
+                    | UiEvent::Randomise
+                    | UiEvent::FxMove(..)
+                    | UiEvent::FxRemove(_)
+                    | UiEvent::FxAdd(_)
+                    | UiEvent::FxDrop(_)
+                    | UiEvent::FxCycleDriveOversample
+            ) {
+                self.record();
+            }
+        });
         event.map(|e, _| match e {
+            UiEvent::Undo => self.step_history(false),
+            UiEvent::Redo => self.step_history(true),
             UiEvent::Hit => self.shared.hit.store(true, Ordering::Relaxed),
             UiEvent::ToggleLoop => {
                 self.looping = !self.looping;
@@ -360,6 +441,23 @@ impl Model for UiData {
         // A drop target emits `FxDrop` as the mouse-up passes it; this ends the drag after
         // that (events are handled in order), wherever the mouse came up.
         event.map(|e: &WindowEvent, meta| {
+            // Cmd/Ctrl+Z undo, Shift+Cmd/Ctrl+Z (or Ctrl+Y) redo.
+            if let WindowEvent::KeyDown(code, _) = e {
+                let m = *cx.modifiers();
+                let command = m.contains(Modifiers::LOGO) || m.contains(Modifiers::CTRL);
+                let typing = self.saving || cx.with_current(cx.focused(), |cx| cx.is_checked());
+                if command && !typing {
+                    match code {
+                        Code::KeyZ if m.contains(Modifiers::SHIFT) => cx.emit(UiEvent::Redo),
+                        Code::KeyZ => cx.emit(UiEvent::Undo),
+                        Code::KeyY => cx.emit(UiEvent::Redo),
+                        _ => {}
+                    }
+                    if matches!(code, Code::KeyZ | Code::KeyY) {
+                        meta.consume();
+                    }
+                }
+            }
             // Space plays the kick, unless a text field is being edited.
             if let WindowEvent::KeyDown(Code::Space, _) = e {
                 let focused = cx.focused();
@@ -443,6 +541,9 @@ pub(crate) fn create(
             drag_armed: None,
             last_export: None,
             export_status: String::new(),
+
+            can_undo: shared.history.lock().is_ok_and(|h| h.can_undo()),
+            can_redo: shared.history.lock().is_ok_and(|h| h.can_redo()),
         }
         .build(cx);
 
@@ -551,9 +652,48 @@ fn tab_bar(cx: &mut Context) {
     .child_bottom(Stretch(1.0));
 }
 
+fn history_button(
+    cx: &mut Context,
+    label: &str,
+    event: UiEvent,
+    available: impl Lens<Target = bool>,
+    tip: &'static str,
+) {
+    let redo = matches!(event, UiEvent::Redo);
+    Label::new(cx, label)
+        .class("chip-button")
+        .class("button")
+        .class("history")
+        .toggle_class("off", available.map(|a| !a))
+        .cursor(CursorIcon::Hand)
+        .on_press(move |cx| cx.emit(if redo { UiEvent::Redo } else { UiEvent::Undo }))
+        .tooltip(move |cx| {
+            Label::new(cx, tip);
+        });
+}
+
 /// Bottom bar: the last action's result on the left, playback on the right.
 fn footer(cx: &mut Context) {
     HStack::new(cx, |cx| {
+        let mac = cfg!(target_os = "macos");
+        history_button(
+            cx,
+            "↶ Undo",
+            UiEvent::Undo,
+            UiData::can_undo,
+            if mac { "Undo (⌘Z)" } else { "Undo (Ctrl+Z)" },
+        );
+        history_button(
+            cx,
+            "↷ Redo",
+            UiEvent::Redo,
+            UiData::can_redo,
+            if mac {
+                "Redo (⇧⌘Z)"
+            } else {
+                "Redo (Ctrl+Y)"
+            },
+        );
         Label::new(cx, UiData::export_status)
             .class("meta")
             .class("export-status")
