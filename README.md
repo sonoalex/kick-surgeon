@@ -44,7 +44,7 @@ VST3 · CLAP · Standalone · macOS (Windows and Linux build, untested) · GPL-3
 
 ### From a release
 
-1. Download `Kick-Surgeon-<version>-macOS.zip` from the **Releases** page and unzip it. It
+1. Download `Kick-Surgeon-<version>-macOS.zip` from the [Releases](https://github.com/sonoalex/kick-surgeon/releases) page and unzip it. It
    runs on macOS 11 or later, Apple Silicon and Intel.
 2. Right-click **Install.command** and choose **Open**, then **Open** again. macOS asks
    because the beta is not notarised by Apple yet. The installer copies:
@@ -68,7 +68,7 @@ Needs [Rust](https://rustup.rs) (stable) and the Xcode command line tools
 (`xcode-select --install`).
 
 ```sh
-git clone <this repository> kick-surgeon && cd kick-surgeon
+git clone https://github.com/sonoalex/kick-surgeon.git && cd kick-surgeon
 ./scripts/install-mac.sh      # builds, signs locally and installs the VST3 and CLAP
 ```
 
@@ -133,7 +133,7 @@ test checks that a state saved by it still loads (see `crates/kick-plugin/src/co
 
 ## Feedback
 
-Open an issue on this repository with:
+Open an [issue](https://github.com/sonoalex/kick-surgeon/issues) with:
 
 - what you did, what you expected and what happened;
 - your OS, DAW (with version) and the format (VST3, CLAP or Standalone);
