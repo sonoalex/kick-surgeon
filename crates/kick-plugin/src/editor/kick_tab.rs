@@ -548,6 +548,12 @@ fn rows(cx: &mut Context, params: Arc<KickforgeParams>, all: bool) {
     .child_right(Pixels(4.0));
 }
 
+/// Clicking the Synth row (anywhere but its buttons) opens the Synth tab.
+fn open_synth(cx: &mut EventContext) {
+    cx.emit(UiEvent::Select(Selected::Synth));
+    cx.emit(UiEvent::SetTab(super::Tab::Synth));
+}
+
 /// The synth layers, as one row of the stack.
 fn synth_row(cx: &mut Context, params: Arc<KickforgeParams>, compact: bool) {
     let color = theme::TEXT_SOFT;
@@ -557,7 +563,12 @@ fn synth_row(cx: &mut Context, params: Arc<KickforgeParams>, compact: bool) {
                 Element::new(cx)
                     .class("slot-dot")
                     .background_color(theme::css(color));
-                Label::new(cx, "Synth").class("row-name");
+                Label::new(cx, "Synth")
+                    .class("row-name")
+                    .on_press(open_synth)
+                    .tooltip(|cx| {
+                        Label::new(cx, "Click · Body · Rumble: click the row to edit them");
+                    });
                 Element::new(cx).width(Stretch(1.0));
                 bounce_chip(cx);
                 if compact {
@@ -573,9 +584,9 @@ fn synth_row(cx: &mut Context, params: Arc<KickforgeParams>, compact: bool) {
             .height(Pixels(20.0))
             .col_between(Pixels(6.0))
             .child_top(Stretch(1.0))
-            .child_bottom(Stretch(1.0));
+            .child_bottom(Stretch(1.0))
+            .on_press(open_synth);
             if !compact {
-                Label::new(cx, "Click · Body · Rumble").class("meta");
                 row_buttons(
                     cx,
                     |p| &p.synth_mute,
@@ -585,9 +596,11 @@ fn synth_row(cx: &mut Context, params: Arc<KickforgeParams>, compact: bool) {
                 );
             }
         })
-        .class("row-head");
+        .class("row-head")
+        .on_press(open_synth);
         KickView::new(cx, params.clone(), Show::Synth, theme::BLUE)
             .class("lane")
+            .on_press(open_synth)
             .toggle_class(
                 "muted",
                 UiData::params.map(|p| p.patch().synth_gains() == (0.0, 0.0, 0.0)),
@@ -596,7 +609,8 @@ fn synth_row(cx: &mut Context, params: Arc<KickforgeParams>, compact: bool) {
     .class("row")
     .toggle_class("compact", compact)
     .toggle_class("selected", UiData::selected.map(|s| *s == Selected::Synth))
-    .on_press(|cx| cx.emit(UiEvent::Select(Selected::Synth)));
+    .cursor(CursorIcon::Hand)
+    .on_press(open_synth);
 }
 
 fn sample_row(cx: &mut Context, params: Arc<KickforgeParams>, slot: usize, compact: bool) {
@@ -613,7 +627,15 @@ fn sample_row(cx: &mut Context, params: Arc<KickforgeParams>, slot: usize, compa
                 Element::new(cx)
                     .class("slot-dot")
                     .background_color(theme::css(color));
-                Label::new(cx, &name).class("row-name").width(Stretch(1.0));
+                let file_tip = file.clone();
+                Label::new(cx, &name)
+                    .class("row-name")
+                    .width(Stretch(1.0))
+                    .text_wrap(false)
+                    .on_press(move |cx| cx.emit(UiEvent::Select(Selected::Slot(slot))))
+                    .tooltip(move |cx| {
+                        Label::new(cx, &file_tip);
+                    });
                 dice_button(cx, slot);
                 if compact {
                     row_buttons(
@@ -630,9 +652,9 @@ fn sample_row(cx: &mut Context, params: Arc<KickforgeParams>, slot: usize, compa
             .height(Pixels(20.0))
             .col_between(Pixels(6.0))
             .child_top(Stretch(1.0))
-            .child_bottom(Stretch(1.0));
+            .child_bottom(Stretch(1.0))
+            .on_press(move |cx| cx.emit(UiEvent::Select(Selected::Slot(slot))));
             if !compact {
-                Label::new(cx, &file).class("meta").class("file");
                 row_buttons(
                     cx,
                     move |p| &p.slots[slot].mute,
@@ -642,7 +664,8 @@ fn sample_row(cx: &mut Context, params: Arc<KickforgeParams>, slot: usize, compa
                 );
             }
         })
-        .class("row-head");
+        .class("row-head")
+        .on_press(move |cx| cx.emit(UiEvent::Select(Selected::Slot(slot))));
         Lane::new(cx, params.clone(), slot, color, move |cx| {
             cx.emit(UiEvent::Select(Selected::Slot(slot)))
         })

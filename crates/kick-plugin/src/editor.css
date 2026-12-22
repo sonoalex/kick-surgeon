@@ -112,8 +112,8 @@
 
 .tablist {
     width: auto;
-    height: 36px;
-    border-radius: 18px;
+    height: 48px;
+    border-radius: 24px;
     background-color: #1a1a1d;
     child-space: 4px;
     col-between: 2px;
@@ -121,8 +121,8 @@
 
 button.tab {
     width: auto;
-    height: 28px;
-    border-radius: 14px;
+    height: 40px;
+    border-radius: 20px;
     border-width: 0px;
     background-color: #1a1a1d;
     child-left: 20px;
@@ -952,8 +952,49 @@ param-slider.fade-slider label {
 }
 
 .root .export-status {
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.root .key-hint {
     width: auto;
-    max-width: 420px;
+    color: #55555c;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+button.tab label.tab-sub {
+    font-size: 10;
+    font-weight: 400;
+    color: #a3a3a8;
+}
+
+button.tab.selected label.tab-sub {
+    color: #55555c;
+}
+
+button.tab vstack,
+button.tab label {
+    pointer-events: none;
+}
+
+.root .flow-arrow {
+    width: auto;
+    color: #55555c;
+    font-size: 14;
+    child-top: 1s;
+    child-bottom: 1s;
+}
+
+.root .flow-out {
+    width: auto;
+    color: #a3a3a8;
+    font-size: 12;
+    font-weight: 500;
+    child-left: 4px;
+    child-right: 14px;
+    child-top: 1s;
+    child-bottom: 1s;
 }
 
 .power-knob,

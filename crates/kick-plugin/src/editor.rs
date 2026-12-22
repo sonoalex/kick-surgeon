@@ -23,7 +23,7 @@ use library_ui::LibSource;
 use std::path::PathBuf;
 
 const WIDTH: u32 = 1200;
-const HEIGHT: u32 = 800;
+const HEIGHT: u32 = 840;
 
 const POPPINS_REGULAR: &[u8] = include_bytes!("../assets/fonts/Poppins-Regular.ttf");
 const POPPINS_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Poppins-Medium.ttf");
@@ -32,19 +32,81 @@ pub(crate) fn default_state() -> Arc<ViziaState> {
     ViziaState::new(|| (WIDTH, HEIGHT))
 }
 
+/// The editor's tabs, in signal-flow order: Synth → Layers (the stack, shown as "Kick" in
+/// code) → FX → out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Data)]
 enum Tab {
-    Kick,
     Synth,
+    Kick,
     Fx,
 }
 
 impl Tab {
     fn tagline(self) -> &'static str {
         match self {
-            Tab::Kick => "SAMPLE LAYERS · SYNTH + UP TO 12 SLOTS",
-            Tab::Synth => "SYNTH LAYERS · RENDERED INTO THE KICK STACK",
-            Tab::Fx => "EFFECTS ON THE SUMMED KICK · TOP TO BOTTOM",
+            Tab::Synth => "CLICK · BODY · RUMBLE",
+            Tab::Kick => "SYNTH + UP TO 12 SAMPLES ON A TIMELINE",
+            Tab::Fx => "EFFECTS ON THE WHOLE KICK, TOP TO BOTTOM",
+        }
+    }
+
+    /// Step number and name on the tab.
+    fn title(self) -> &'static str {
+        match self {
+            Tab::Synth => "1  Synth",
+            Tab::Kick => "2  Layers",
+            Tab::Fx => "3  FX",
+        }
+    }
+
+    /// One line on the tab with what the step holds now.
+    fn summary(self, p: &KickforgeParams) -> String {
+        match self {
+            Tab::Synth => {
+                let patch = p.patch();
+                let (click, body, rumble) = patch.synth_gains();
+                let heard: Vec<&str> = [(click, "Click"), (body, "Body"), (rumble, "Rumble")]
+                    .into_iter()
+                    .filter(|(g, _)| *g > 0.0)
+                    .map(|(_, n)| n)
+                    .collect();
+                if heard.is_empty() {
+                    "silent".into()
+                } else {
+                    let (note, _) = note_name(patch.body.end_hz);
+                    format!("{note} · {}", heard.join(" + "))
+                }
+            }
+            Tab::Kick => {
+                let patch = p.patch();
+                let samples = patch.used_slots();
+                let synth = patch.synth_gains() != (0.0, 0.0, 0.0);
+                match (synth, samples) {
+                    (true, 0) => "synth only".into(),
+                    (true, 1) => "synth + 1 sample".into(),
+                    (true, n) => format!("synth + {n} samples"),
+                    (false, 0) => "empty".into(),
+                    (false, 1) => "1 sample".into(),
+                    (false, n) => format!("{n} samples"),
+                }
+            }
+            Tab::Fx => {
+                let fx = p.fx.settings();
+                let on = fx
+                    .order
+                    .iter()
+                    .flatten()
+                    .filter(|&&m| fx.module_on(m))
+                    .count();
+                let placed = fx.order.iter().flatten().count();
+                if !fx.on {
+                    "bypassed".into()
+                } else if on == 0 {
+                    "nothing on".into()
+                } else {
+                    format!("{on} of {placed} on")
+                }
+            }
         }
     }
 }
@@ -297,7 +359,19 @@ impl Model for UiData {
         });
         // A drop target emits `FxDrop` as the mouse-up passes it; this ends the drag after
         // that (events are handled in order), wherever the mouse came up.
-        event.map(|e: &WindowEvent, _| {
+        event.map(|e: &WindowEvent, meta| {
+            // Space plays the kick, unless a text field is being edited.
+            if let WindowEvent::KeyDown(Code::Space, _) = e {
+                let focused = cx.focused();
+                let typing = self.saving || cx.with_current(focused, |cx| cx.is_checked());
+                if !typing {
+                    cx.emit(UiEvent::Hit);
+                    // vizia also "presses" the focused button on Space key-up (the last
+                    // clicked one, e.g. Loop): moving the focus away cancels that.
+                    cx.with_current(Entity::root(), |cx| cx.focus());
+                    meta.consume();
+                }
+            }
             if let WindowEvent::MouseMove(x, y) = e {
                 export_ui::mouse_moved(cx, self, *x, *y);
             }
@@ -389,6 +463,7 @@ pub(crate) fn create(
                     Tab::Fx => fx_tab::fx_page(cx, params.clone()),
                 });
             });
+            footer(cx);
         })
         .class("root")
         .child_left(Pixels(24.0))
@@ -439,34 +514,61 @@ fn header(cx: &mut Context) {
 
 fn tab_bar(cx: &mut Context) {
     HStack::new(cx, |cx| {
+        // The tabs in signal-flow order, with arrows: 1 Synth → 2 Layers → 3 FX → Out.
         HStack::new(cx, |cx| {
-            for (tab, name) in [(Tab::Kick, "Kick"), (Tab::Synth, "Synth"), (Tab::Fx, "FX")] {
+            for tab in [Tab::Synth, Tab::Kick, Tab::Fx] {
                 Button::new(
                     cx,
                     move |cx| cx.emit(UiEvent::SetTab(tab)),
-                    move |cx| Label::new(cx, name),
+                    move |cx| {
+                        VStack::new(cx, move |cx| {
+                            Label::new(cx, tab.title());
+                            Label::new(cx, UiData::params.map(move |p| tab.summary(p)))
+                                .class("tab-sub");
+                        })
+                        .width(Auto)
+                        .height(Auto)
+                        .row_between(Pixels(0.0))
+                    },
                 )
                 .class("tab")
                 .toggle_class("selected", UiData::tab.map(move |t| *t == tab));
+                Label::new(cx, "→").class("flow-arrow");
             }
+            Label::new(cx, "Out").class("flow-out").tooltip(|cx| {
+                Label::new(cx, "After the FX: output gain, then the plugin's output");
+            });
         })
-        .class("tablist");
+        .class("tablist")
+        .child_top(Stretch(1.0))
+        .child_bottom(Stretch(1.0));
 
         Label::new(cx, UiData::tab.map(|t| t.tagline())).class("meta");
+    })
+    .height(Pixels(48.0))
+    .col_between(Pixels(12.0))
+    .child_top(Stretch(1.0))
+    .child_bottom(Stretch(1.0));
+}
 
-        Element::new(cx).width(Stretch(1.0));
-
+/// Bottom bar: the last action's result on the left, playback on the right.
+fn footer(cx: &mut Context) {
+    HStack::new(cx, |cx| {
         Label::new(cx, UiData::export_status)
             .class("meta")
             .class("export-status")
+            .width(Stretch(1.0))
             .text_wrap(false);
 
+        Label::new(cx, "SPACE = HIT")
+            .class("meta")
+            .class("key-hint");
         // Audition controls (not in the mockup: needed to hear the kick without MIDI).
         Button::new(cx, |cx| cx.emit(UiEvent::Hit), |cx| Label::new(cx, "Hit"))
             .class("audition")
             .class("primary")
             .tooltip(|cx| {
-                Label::new(cx, "Play one kick");
+                Label::new(cx, "Play one kick (Space)");
             });
         Button::new(
             cx,
@@ -474,7 +576,10 @@ fn tab_bar(cx: &mut Context) {
             |cx| Label::new(cx, &format!("Loop {LOOP_BPM:.0} BPM")),
         )
         .class("audition")
-        .toggle_class("on", UiData::looping);
+        .toggle_class("on", UiData::looping)
+        .tooltip(|cx| {
+            Label::new(cx, "A kick on every beat");
+        });
     })
     .height(Pixels(36.0))
     .col_between(Pixels(12.0))
@@ -1039,7 +1144,21 @@ fn note_name(hz: f32) -> (String, String) {
 
 #[cfg(test)]
 mod tests {
-    use super::note_name;
+    use super::{note_name, Tab};
+    use crate::KickforgeParams;
+
+    #[test]
+    fn tab_summaries_describe_the_default_kick() {
+        let p = KickforgeParams::default();
+        let synth = Tab::Synth.summary(&p);
+        assert!(synth.contains("Body"), "{synth}");
+        assert_eq!(Tab::Kick.summary(&p), "synth only");
+        let fx = Tab::Fx.summary(&p);
+        assert!(
+            fx.ends_with(" on") || fx == "nothing on" || fx == "bypassed",
+            "{fx}"
+        );
+    }
 
     #[test]
     fn note_names() {
