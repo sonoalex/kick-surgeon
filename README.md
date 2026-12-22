@@ -44,19 +44,23 @@ VST3 · CLAP · Standalone · macOS (Windows and Linux build, untested) · GPL-3
 
 ### From a release
 
-1. Download the latest `Kick-Surgeon-macOS.zip` from the **Releases** page and unzip it.
-2. Copy the plug-ins to your user plug-in folders:
-   - `Kick Surgeon.vst3` → `~/Library/Audio/Plug-Ins/VST3/`
-   - `Kick Surgeon.clap` → `~/Library/Audio/Plug-Ins/CLAP/`
-3. The beta is not notarised by Apple yet, so macOS blocks it at first. Unblock it once in
-   Terminal:
+1. Download `Kick-Surgeon-<version>-macOS.zip` from the **Releases** page and unzip it. It
+   runs on macOS 11 or later, Apple Silicon and Intel.
+2. Right-click **Install.command** and choose **Open**, then **Open** again. macOS asks
+   because the beta is not notarised by Apple yet. The installer copies:
+   - `Kick Surgeon.vst3` to `~/Library/Audio/Plug-Ins/VST3/`
+   - `Kick Surgeon.clap` to `~/Library/Audio/Plug-Ins/CLAP/`
+   - `Kick Surgeon.app` (the standalone app) to `~/Applications/`
 
-   ```sh
-   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Kick Surgeon.vst3" \
-                                  ~/Library/Audio/Plug-Ins/CLAP/"Kick Surgeon.clap"
-   ```
+   and lifts the download block on them.
+3. Rescan plug-ins in your DAW.
 
-4. Rescan plug-ins in your DAW.
+To install by hand instead, copy the two plug-ins to those folders and run:
+
+```sh
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Kick Surgeon.vst3" \
+                               ~/Library/Audio/Plug-Ins/CLAP/"Kick Surgeon.clap"
+```
 
 ### From source
 
@@ -143,6 +147,7 @@ cargo test --workspace                       # engine, plugin and editor tests
 cargo run -p kick_plugin --bin kick-surgeon --release   # standalone app (--help for audio/MIDI options)
 cargo xtask bundle kick_plugin --release     # -> target/bundled/Kick Surgeon.{vst3,clap}
 ./scripts/validate.sh                        # clap-validator and pluginval (downloaded into tools/)
+./scripts/release-mac.sh                     # universal macOS release zip in dist/
 cargo run -p kick-render --release -- --help # render kicks to WAV from the command line
 ```
 
