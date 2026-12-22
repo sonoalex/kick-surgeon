@@ -1,0 +1,293 @@
+auto_gain bool
+body_curve float
+body_decay float
+body_drive float
+body_end float
+body_level float
+body_mute bool
+body_on bool
+body_solo bool
+body_start float
+body_sweep float
+body_wave enum Sine | Tri
+click_decay float
+click_hp float
+click_level float
+click_mute bool
+click_offset float
+click_on bool
+click_solo bool
+click_source enum Noise | Blip
+click_tone float
+click_width float
+fx_clip_ceiling float
+fx_clip_gain float
+fx_clip_knee float
+fx_clip_on bool
+fx_clip_os enum 1x | 2x | 4x | 8x
+fx_drive float
+fx_drive_mix float
+fx_drive_on bool
+fx_drive_os enum 1x | 2x | 4x | 8x
+fx_drive_out float
+fx_drive_tone float
+fx_eq_freq float
+fx_eq_high float
+fx_eq_low float
+fx_eq_mid float
+fx_eq_on bool
+fx_filter_high float
+fx_filter_low float
+fx_filter_on bool
+fx_filter_res float
+fx_filter_slope enum 12 dB | 24 dB
+fx_glue_attack float
+fx_glue_on bool
+fx_glue_ratio float
+fx_glue_release float
+fx_glue_thresh float
+fx_lim_ceiling float
+fx_lim_gain float
+fx_lim_lookahead float
+fx_lim_on bool
+fx_lim_release float
+fx_on bool
+fx_order_1 enum Empty | Drive | EQ | Transient | Filter | Glue | Clipper | Limiter
+fx_order_2 enum Empty | Drive | EQ | Transient | Filter | Glue | Clipper | Limiter
+fx_order_3 enum Empty | Drive | EQ | Transient | Filter | Glue | Clipper | Limiter
+fx_order_4 enum Empty | Drive | EQ | Transient | Filter | Glue | Clipper | Limiter
+fx_order_5 enum Empty | Drive | EQ | Transient | Filter | Glue | Clipper | Limiter
+fx_order_6 enum Empty | Drive | EQ | Transient | Filter | Glue | Clipper | Limiter
+fx_order_7 enum Empty | Drive | EQ | Transient | Filter | Glue | Clipper | Limiter
+fx_tr_attack float
+fx_tr_mix float
+fx_tr_on bool
+fx_tr_speed float
+fx_tr_sustain float
+key_follow bool
+output float
+rumble_decay float
+rumble_drive float
+rumble_duck float
+rumble_level float
+rumble_lowpass float
+rumble_mute bool
+rumble_on bool
+rumble_release float
+rumble_send float
+rumble_solo bool
+rumble_space enum Room | Hall | Plate
+slot_drive_1 float
+slot_drive_10 float
+slot_drive_11 float
+slot_drive_12 float
+slot_drive_2 float
+slot_drive_3 float
+slot_drive_4 float
+slot_drive_5 float
+slot_drive_6 float
+slot_drive_7 float
+slot_drive_8 float
+slot_drive_9 float
+slot_fin_1 float
+slot_fin_10 float
+slot_fin_11 float
+slot_fin_12 float
+slot_fin_2 float
+slot_fin_3 float
+slot_fin_4 float
+slot_fin_5 float
+slot_fin_6 float
+slot_fin_7 float
+slot_fin_8 float
+slot_fin_9 float
+slot_fin_curve_1 enum Lin | Exp | S | Log
+slot_fin_curve_10 enum Lin | Exp | S | Log
+slot_fin_curve_11 enum Lin | Exp | S | Log
+slot_fin_curve_12 enum Lin | Exp | S | Log
+slot_fin_curve_2 enum Lin | Exp | S | Log
+slot_fin_curve_3 enum Lin | Exp | S | Log
+slot_fin_curve_4 enum Lin | Exp | S | Log
+slot_fin_curve_5 enum Lin | Exp | S | Log
+slot_fin_curve_6 enum Lin | Exp | S | Log
+slot_fin_curve_7 enum Lin | Exp | S | Log
+slot_fin_curve_8 enum Lin | Exp | S | Log
+slot_fin_curve_9 enum Lin | Exp | S | Log
+slot_fout_1 float
+slot_fout_10 float
+slot_fout_11 float
+slot_fout_12 float
+slot_fout_2 float
+slot_fout_3 float
+slot_fout_4 float
+slot_fout_5 float
+slot_fout_6 float
+slot_fout_7 float
+slot_fout_8 float
+slot_fout_9 float
+slot_fout_curve_1 enum Lin | Exp | S | Log
+slot_fout_curve_10 enum Lin | Exp | S | Log
+slot_fout_curve_11 enum Lin | Exp | S | Log
+slot_fout_curve_12 enum Lin | Exp | S | Log
+slot_fout_curve_2 enum Lin | Exp | S | Log
+slot_fout_curve_3 enum Lin | Exp | S | Log
+slot_fout_curve_4 enum Lin | Exp | S | Log
+slot_fout_curve_5 enum Lin | Exp | S | Log
+slot_fout_curve_6 enum Lin | Exp | S | Log
+slot_fout_curve_7 enum Lin | Exp | S | Log
+slot_fout_curve_8 enum Lin | Exp | S | Log
+slot_fout_curve_9 enum Lin | Exp | S | Log
+slot_hp_1 float
+slot_hp_10 float
+slot_hp_11 float
+slot_hp_12 float
+slot_hp_2 float
+slot_hp_3 float
+slot_hp_4 float
+slot_hp_5 float
+slot_hp_6 float
+slot_hp_7 float
+slot_hp_8 float
+slot_hp_9 float
+slot_key_1 bool
+slot_key_10 bool
+slot_key_11 bool
+slot_key_12 bool
+slot_key_2 bool
+slot_key_3 bool
+slot_key_4 bool
+slot_key_5 bool
+slot_key_6 bool
+slot_key_7 bool
+slot_key_8 bool
+slot_key_9 bool
+slot_len_1 float
+slot_len_10 float
+slot_len_11 float
+slot_len_12 float
+slot_len_2 float
+slot_len_3 float
+slot_len_4 float
+slot_len_5 float
+slot_len_6 float
+slot_len_7 float
+slot_len_8 float
+slot_len_9 float
+slot_lock_1 bool
+slot_lock_10 bool
+slot_lock_11 bool
+slot_lock_12 bool
+slot_lock_2 bool
+slot_lock_3 bool
+slot_lock_4 bool
+slot_lock_5 bool
+slot_lock_6 bool
+slot_lock_7 bool
+slot_lock_8 bool
+slot_lock_9 bool
+slot_lp_1 float
+slot_lp_10 float
+slot_lp_11 float
+slot_lp_12 float
+slot_lp_2 float
+slot_lp_3 float
+slot_lp_4 float
+slot_lp_5 float
+slot_lp_6 float
+slot_lp_7 float
+slot_lp_8 float
+slot_lp_9 float
+slot_mute_1 bool
+slot_mute_10 bool
+slot_mute_11 bool
+slot_mute_12 bool
+slot_mute_2 bool
+slot_mute_3 bool
+slot_mute_4 bool
+slot_mute_5 bool
+slot_mute_6 bool
+slot_mute_7 bool
+slot_mute_8 bool
+slot_mute_9 bool
+slot_pitch_1 float
+slot_pitch_10 float
+slot_pitch_11 float
+slot_pitch_12 float
+slot_pitch_2 float
+slot_pitch_3 float
+slot_pitch_4 float
+slot_pitch_5 float
+slot_pitch_6 float
+slot_pitch_7 float
+slot_pitch_8 float
+slot_pitch_9 float
+slot_solo_1 bool
+slot_solo_10 bool
+slot_solo_11 bool
+slot_solo_12 bool
+slot_solo_2 bool
+slot_solo_3 bool
+slot_solo_4 bool
+slot_solo_5 bool
+slot_solo_6 bool
+slot_solo_7 bool
+slot_solo_8 bool
+slot_solo_9 bool
+slot_start_1 float
+slot_start_10 float
+slot_start_11 float
+slot_start_12 float
+slot_start_2 float
+slot_start_3 float
+slot_start_4 float
+slot_start_5 float
+slot_start_6 float
+slot_start_7 float
+slot_start_8 float
+slot_start_9 float
+slot_trim_1 float
+slot_trim_10 float
+slot_trim_11 float
+slot_trim_12 float
+slot_trim_2 float
+slot_trim_3 float
+slot_trim_4 float
+slot_trim_5 float
+slot_trim_6 float
+slot_trim_7 float
+slot_trim_8 float
+slot_trim_9 float
+slot_vol_1 float
+slot_vol_10 float
+slot_vol_11 float
+slot_vol_12 float
+slot_vol_2 float
+slot_vol_3 float
+slot_vol_4 float
+slot_vol_5 float
+slot_vol_6 float
+slot_vol_7 float
+slot_vol_8 float
+slot_vol_9 float
+slot_width_1 float
+slot_width_10 float
+slot_width_11 float
+slot_width_12 float
+slot_width_2 float
+slot_width_3 float
+slot_width_4 float
+slot_width_5 float
+slot_width_6 float
+slot_width_7 float
+slot_width_8 float
+slot_width_9 float
+synth_lock bool
+synth_mute bool
+synth_solo bool
+tokick_level float
+tokick_lowcut float
+tokick_mode enum As 1 layer | Per layer
+tokick_on bool
+tokick_tilt float
+tokick_width float
+velocity_sens float

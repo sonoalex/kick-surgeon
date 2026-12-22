@@ -570,8 +570,11 @@ fn synth_row(cx: &mut Context, params: Arc<KickSurgeonParams>, compact: bool) {
                         Label::new(cx, "Click · Body · Rumble: click the row to edit them");
                     });
                 Element::new(cx).width(Stretch(1.0));
-                bounce_chip(cx);
-                if compact {
+                if !compact {
+                    bounce_chip(cx);
+                } else {
+                    // No room for Bounce beside the buttons: it stays in the layer mix and
+                    // the inspector.
                     row_buttons(
                         cx,
                         |p| &p.synth_mute,

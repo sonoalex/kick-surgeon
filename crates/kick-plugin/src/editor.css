@@ -1053,6 +1053,31 @@ button.tab label {
     child-bottom: 1s;
 }
 
+/* The loop tempo in the bottom bar: a draggable number. */
+.root bpm-field {
+    width: 76px;
+    height: 30px;
+    border-radius: 15px;
+    background-color: #111113;
+    border-width: 1px;
+    border-color: #2a2a2e;
+    child-space: 1s;
+}
+
+.root bpm-field:hover {
+    border-color: #4a4a50;
+}
+
+.root bpm-field:active {
+    border-color: #395fff;
+}
+
+.root bpm-field label {
+    font-size: 12;
+    font-weight: 500;
+    color: #ededed;
+}
+
 .power-knob,
 .chain-chip label,
 .chain-chip .dot,

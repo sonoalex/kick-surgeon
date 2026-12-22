@@ -1,0 +1,887 @@
+{
+  "version": "0.9.0-beta.1",
+  "params": {
+    "auto_gain": {
+      "bool": true
+    },
+    "body_curve": {
+      "f32": 0.611547
+    },
+    "body_decay": {
+      "f32": 181.30664
+    },
+    "body_drive": {
+      "f32": 0.7343242
+    },
+    "body_end": {
+      "f32": 55.038177
+    },
+    "body_level": {
+      "f32": 1.0
+    },
+    "body_mute": {
+      "bool": false
+    },
+    "body_on": {
+      "bool": true
+    },
+    "body_solo": {
+      "bool": false
+    },
+    "body_start": {
+      "f32": 630.7374
+    },
+    "body_sweep": {
+      "f32": 14.701492
+    },
+    "body_wave": {
+      "i32": 0
+    },
+    "click_decay": {
+      "f32": 17.048458
+    },
+    "click_hp": {
+      "f32": 439.5504
+    },
+    "click_level": {
+      "f32": 0.54002506
+    },
+    "click_mute": {
+      "bool": false
+    },
+    "click_offset": {
+      "f32": 0.80491805
+    },
+    "click_on": {
+      "bool": true
+    },
+    "click_solo": {
+      "bool": false
+    },
+    "click_source": {
+      "i32": 0
+    },
+    "click_tone": {
+      "f32": 6983.973
+    },
+    "click_width": {
+      "f32": 0.031817585
+    },
+    "fx_clip_ceiling": {
+      "f32": -0.3
+    },
+    "fx_clip_gain": {
+      "f32": 2.3978333
+    },
+    "fx_clip_knee": {
+      "f32": 0.10547468
+    },
+    "fx_clip_on": {
+      "bool": true
+    },
+    "fx_clip_os": {
+      "i32": 2
+    },
+    "fx_drive": {
+      "f32": 0.4779015
+    },
+    "fx_drive_mix": {
+      "f32": 1.0
+    },
+    "fx_drive_on": {
+      "bool": true
+    },
+    "fx_drive_os": {
+      "i32": 1
+    },
+    "fx_drive_out": {
+      "f32": -2.0
+    },
+    "fx_drive_tone": {
+      "f32": 6821.6724
+    },
+    "fx_eq_freq": {
+      "f32": 440.74625
+    },
+    "fx_eq_high": {
+      "f32": -0.04522705
+    },
+    "fx_eq_low": {
+      "f32": -0.9327682
+    },
+    "fx_eq_mid": {
+      "f32": -0.787416
+    },
+    "fx_eq_on": {
+      "bool": true
+    },
+    "fx_filter_high": {
+      "f32": 16000.0
+    },
+    "fx_filter_low": {
+      "f32": 30.0
+    },
+    "fx_filter_on": {
+      "bool": false
+    },
+    "fx_filter_res": {
+      "f32": 0.707
+    },
+    "fx_filter_slope": {
+      "i32": 1
+    },
+    "fx_glue_attack": {
+      "f32": 10.0
+    },
+    "fx_glue_on": {
+      "bool": true
+    },
+    "fx_glue_ratio": {
+      "f32": 2.6397552
+    },
+    "fx_glue_release": {
+      "f32": 80.0
+    },
+    "fx_glue_thresh": {
+      "f32": -12.301751
+    },
+    "fx_lim_ceiling": {
+      "f32": -0.3
+    },
+    "fx_lim_gain": {
+      "f32": 3.0
+    },
+    "fx_lim_lookahead": {
+      "f32": 1.0
+    },
+    "fx_lim_on": {
+      "bool": false
+    },
+    "fx_lim_release": {
+      "f32": 50.0
+    },
+    "fx_on": {
+      "bool": true
+    },
+    "fx_order_1": {
+      "i32": 5
+    },
+    "fx_order_2": {
+      "i32": 2
+    },
+    "fx_order_3": {
+      "i32": 3
+    },
+    "fx_order_4": {
+      "i32": 1
+    },
+    "fx_order_5": {
+      "i32": 4
+    },
+    "fx_order_6": {
+      "i32": 6
+    },
+    "fx_order_7": {
+      "i32": 7
+    },
+    "fx_tr_attack": {
+      "f32": 0.2819926
+    },
+    "fx_tr_mix": {
+      "f32": 0.8
+    },
+    "fx_tr_on": {
+      "bool": true
+    },
+    "fx_tr_speed": {
+      "f32": 8.0
+    },
+    "fx_tr_sustain": {
+      "f32": -4.866681
+    },
+    "key_follow": {
+      "bool": false
+    },
+    "output": {
+      "f32": 0.70794576
+    },
+    "rumble_decay": {
+      "f32": 0.80628127
+    },
+    "rumble_drive": {
+      "f32": 0.8049606
+    },
+    "rumble_duck": {
+      "f32": 0.6815682
+    },
+    "rumble_level": {
+      "f32": 0.29349774
+    },
+    "rumble_lowpass": {
+      "f32": 101.42966
+    },
+    "rumble_mute": {
+      "bool": false
+    },
+    "rumble_on": {
+      "bool": false
+    },
+    "rumble_release": {
+      "f32": 146.85356
+    },
+    "rumble_send": {
+      "f32": 0.30598706
+    },
+    "rumble_solo": {
+      "bool": false
+    },
+    "rumble_space": {
+      "i32": 2
+    },
+    "slot_drive_1": {
+      "f32": 0.054942343
+    },
+    "slot_drive_10": {
+      "f32": 0.22449282
+    },
+    "slot_drive_11": {
+      "f32": 0.16473667
+    },
+    "slot_drive_12": {
+      "f32": 0.37143332
+    },
+    "slot_drive_2": {
+      "f32": 0.22274901
+    },
+    "slot_drive_3": {
+      "f32": 0.07420462
+    },
+    "slot_drive_4": {
+      "f32": 0.022785444
+    },
+    "slot_drive_5": {
+      "f32": 0.08115396
+    },
+    "slot_drive_6": {
+      "f32": 0.16257967
+    },
+    "slot_drive_7": {
+      "f32": 0.37585452
+    },
+    "slot_drive_8": {
+      "f32": 0.28784823
+    },
+    "slot_drive_9": {
+      "f32": 0.29225808
+    },
+    "slot_fin_1": {
+      "f32": 0.0
+    },
+    "slot_fin_10": {
+      "f32": 0.0
+    },
+    "slot_fin_11": {
+      "f32": 0.0
+    },
+    "slot_fin_12": {
+      "f32": 0.0
+    },
+    "slot_fin_2": {
+      "f32": 0.0
+    },
+    "slot_fin_3": {
+      "f32": 0.0
+    },
+    "slot_fin_4": {
+      "f32": 0.0
+    },
+    "slot_fin_5": {
+      "f32": 0.0
+    },
+    "slot_fin_6": {
+      "f32": 0.0
+    },
+    "slot_fin_7": {
+      "f32": 0.0
+    },
+    "slot_fin_8": {
+      "f32": 0.0
+    },
+    "slot_fin_9": {
+      "f32": 0.0
+    },
+    "slot_fin_curve_1": {
+      "i32": 0
+    },
+    "slot_fin_curve_10": {
+      "i32": 0
+    },
+    "slot_fin_curve_11": {
+      "i32": 0
+    },
+    "slot_fin_curve_12": {
+      "i32": 0
+    },
+    "slot_fin_curve_2": {
+      "i32": 0
+    },
+    "slot_fin_curve_3": {
+      "i32": 0
+    },
+    "slot_fin_curve_4": {
+      "i32": 0
+    },
+    "slot_fin_curve_5": {
+      "i32": 0
+    },
+    "slot_fin_curve_6": {
+      "i32": 0
+    },
+    "slot_fin_curve_7": {
+      "i32": 0
+    },
+    "slot_fin_curve_8": {
+      "i32": 0
+    },
+    "slot_fin_curve_9": {
+      "i32": 0
+    },
+    "slot_fout_1": {
+      "f32": 30.0
+    },
+    "slot_fout_10": {
+      "f32": 30.0
+    },
+    "slot_fout_11": {
+      "f32": 30.0
+    },
+    "slot_fout_12": {
+      "f32": 30.0
+    },
+    "slot_fout_2": {
+      "f32": 30.0
+    },
+    "slot_fout_3": {
+      "f32": 30.0
+    },
+    "slot_fout_4": {
+      "f32": 30.0
+    },
+    "slot_fout_5": {
+      "f32": 30.0
+    },
+    "slot_fout_6": {
+      "f32": 30.0
+    },
+    "slot_fout_7": {
+      "f32": 30.0
+    },
+    "slot_fout_8": {
+      "f32": 30.0
+    },
+    "slot_fout_9": {
+      "f32": 30.0
+    },
+    "slot_fout_curve_1": {
+      "i32": 1
+    },
+    "slot_fout_curve_10": {
+      "i32": 1
+    },
+    "slot_fout_curve_11": {
+      "i32": 1
+    },
+    "slot_fout_curve_12": {
+      "i32": 1
+    },
+    "slot_fout_curve_2": {
+      "i32": 1
+    },
+    "slot_fout_curve_3": {
+      "i32": 1
+    },
+    "slot_fout_curve_4": {
+      "i32": 1
+    },
+    "slot_fout_curve_5": {
+      "i32": 1
+    },
+    "slot_fout_curve_6": {
+      "i32": 1
+    },
+    "slot_fout_curve_7": {
+      "i32": 1
+    },
+    "slot_fout_curve_8": {
+      "i32": 1
+    },
+    "slot_fout_curve_9": {
+      "i32": 1
+    },
+    "slot_hp_1": {
+      "f32": 10.0
+    },
+    "slot_hp_10": {
+      "f32": 10.0
+    },
+    "slot_hp_11": {
+      "f32": 10.0
+    },
+    "slot_hp_12": {
+      "f32": 10.0
+    },
+    "slot_hp_2": {
+      "f32": 10.0
+    },
+    "slot_hp_3": {
+      "f32": 10.0
+    },
+    "slot_hp_4": {
+      "f32": 10.0
+    },
+    "slot_hp_5": {
+      "f32": 10.0
+    },
+    "slot_hp_6": {
+      "f32": 10.0
+    },
+    "slot_hp_7": {
+      "f32": 10.0
+    },
+    "slot_hp_8": {
+      "f32": 10.0
+    },
+    "slot_hp_9": {
+      "f32": 10.0
+    },
+    "slot_key_1": {
+      "bool": false
+    },
+    "slot_key_10": {
+      "bool": false
+    },
+    "slot_key_11": {
+      "bool": false
+    },
+    "slot_key_12": {
+      "bool": false
+    },
+    "slot_key_2": {
+      "bool": false
+    },
+    "slot_key_3": {
+      "bool": false
+    },
+    "slot_key_4": {
+      "bool": false
+    },
+    "slot_key_5": {
+      "bool": false
+    },
+    "slot_key_6": {
+      "bool": false
+    },
+    "slot_key_7": {
+      "bool": false
+    },
+    "slot_key_8": {
+      "bool": false
+    },
+    "slot_key_9": {
+      "bool": false
+    },
+    "slot_len_1": {
+      "f32": 600.0
+    },
+    "slot_len_10": {
+      "f32": 600.0
+    },
+    "slot_len_11": {
+      "f32": 600.0
+    },
+    "slot_len_12": {
+      "f32": 600.0
+    },
+    "slot_len_2": {
+      "f32": 600.0
+    },
+    "slot_len_3": {
+      "f32": 600.0
+    },
+    "slot_len_4": {
+      "f32": 5.0
+    },
+    "slot_len_5": {
+      "f32": 600.0
+    },
+    "slot_len_6": {
+      "f32": 600.0
+    },
+    "slot_len_7": {
+      "f32": 600.0
+    },
+    "slot_len_8": {
+      "f32": 600.0
+    },
+    "slot_len_9": {
+      "f32": 600.0
+    },
+    "slot_lock_1": {
+      "bool": false
+    },
+    "slot_lock_10": {
+      "bool": false
+    },
+    "slot_lock_11": {
+      "bool": false
+    },
+    "slot_lock_12": {
+      "bool": false
+    },
+    "slot_lock_2": {
+      "bool": false
+    },
+    "slot_lock_3": {
+      "bool": false
+    },
+    "slot_lock_4": {
+      "bool": false
+    },
+    "slot_lock_5": {
+      "bool": false
+    },
+    "slot_lock_6": {
+      "bool": false
+    },
+    "slot_lock_7": {
+      "bool": false
+    },
+    "slot_lock_8": {
+      "bool": false
+    },
+    "slot_lock_9": {
+      "bool": false
+    },
+    "slot_lp_1": {
+      "f32": 20000.0
+    },
+    "slot_lp_10": {
+      "f32": 20000.0
+    },
+    "slot_lp_11": {
+      "f32": 20000.0
+    },
+    "slot_lp_12": {
+      "f32": 20000.0
+    },
+    "slot_lp_2": {
+      "f32": 20000.0
+    },
+    "slot_lp_3": {
+      "f32": 20000.0
+    },
+    "slot_lp_4": {
+      "f32": 20000.0
+    },
+    "slot_lp_5": {
+      "f32": 20000.0
+    },
+    "slot_lp_6": {
+      "f32": 20000.0
+    },
+    "slot_lp_7": {
+      "f32": 20000.0
+    },
+    "slot_lp_8": {
+      "f32": 20000.0
+    },
+    "slot_lp_9": {
+      "f32": 20000.0
+    },
+    "slot_mute_1": {
+      "bool": false
+    },
+    "slot_mute_10": {
+      "bool": false
+    },
+    "slot_mute_11": {
+      "bool": false
+    },
+    "slot_mute_12": {
+      "bool": false
+    },
+    "slot_mute_2": {
+      "bool": false
+    },
+    "slot_mute_3": {
+      "bool": false
+    },
+    "slot_mute_4": {
+      "bool": false
+    },
+    "slot_mute_5": {
+      "bool": false
+    },
+    "slot_mute_6": {
+      "bool": false
+    },
+    "slot_mute_7": {
+      "bool": false
+    },
+    "slot_mute_8": {
+      "bool": false
+    },
+    "slot_mute_9": {
+      "bool": false
+    },
+    "slot_pitch_1": {
+      "f32": -3.0
+    },
+    "slot_pitch_10": {
+      "f32": -1.0
+    },
+    "slot_pitch_11": {
+      "f32": -3.0
+    },
+    "slot_pitch_12": {
+      "f32": 2.0
+    },
+    "slot_pitch_2": {
+      "f32": 2.0
+    },
+    "slot_pitch_3": {
+      "f32": 0.0
+    },
+    "slot_pitch_4": {
+      "f32": 1.0
+    },
+    "slot_pitch_5": {
+      "f32": -3.0
+    },
+    "slot_pitch_6": {
+      "f32": -2.0
+    },
+    "slot_pitch_7": {
+      "f32": -2.0
+    },
+    "slot_pitch_8": {
+      "f32": 1.0
+    },
+    "slot_pitch_9": {
+      "f32": -2.0
+    },
+    "slot_solo_1": {
+      "bool": false
+    },
+    "slot_solo_10": {
+      "bool": false
+    },
+    "slot_solo_11": {
+      "bool": false
+    },
+    "slot_solo_12": {
+      "bool": false
+    },
+    "slot_solo_2": {
+      "bool": false
+    },
+    "slot_solo_3": {
+      "bool": false
+    },
+    "slot_solo_4": {
+      "bool": false
+    },
+    "slot_solo_5": {
+      "bool": false
+    },
+    "slot_solo_6": {
+      "bool": false
+    },
+    "slot_solo_7": {
+      "bool": false
+    },
+    "slot_solo_8": {
+      "bool": false
+    },
+    "slot_solo_9": {
+      "bool": false
+    },
+    "slot_start_1": {
+      "f32": 11.967034
+    },
+    "slot_start_10": {
+      "f32": 11.587705
+    },
+    "slot_start_11": {
+      "f32": 3.8867478
+    },
+    "slot_start_12": {
+      "f32": 8.89299
+    },
+    "slot_start_2": {
+      "f32": 0.80388033
+    },
+    "slot_start_3": {
+      "f32": 4.732715
+    },
+    "slot_start_4": {
+      "f32": 9.297498
+    },
+    "slot_start_5": {
+      "f32": 7.3298283
+    },
+    "slot_start_6": {
+      "f32": 5.4033012
+    },
+    "slot_start_7": {
+      "f32": 5.8699627
+    },
+    "slot_start_8": {
+      "f32": 11.620931
+    },
+    "slot_start_9": {
+      "f32": 8.948498
+    },
+    "slot_trim_1": {
+      "f32": 0.0
+    },
+    "slot_trim_10": {
+      "f32": 0.0
+    },
+    "slot_trim_11": {
+      "f32": 0.0
+    },
+    "slot_trim_12": {
+      "f32": 0.0
+    },
+    "slot_trim_2": {
+      "f32": 0.0
+    },
+    "slot_trim_3": {
+      "f32": 0.0
+    },
+    "slot_trim_4": {
+      "f32": 0.0
+    },
+    "slot_trim_5": {
+      "f32": 0.0
+    },
+    "slot_trim_6": {
+      "f32": 0.0
+    },
+    "slot_trim_7": {
+      "f32": 0.0
+    },
+    "slot_trim_8": {
+      "f32": 0.0
+    },
+    "slot_trim_9": {
+      "f32": 0.0
+    },
+    "slot_vol_1": {
+      "f32": -10.889225
+    },
+    "slot_vol_10": {
+      "f32": -4.404529
+    },
+    "slot_vol_11": {
+      "f32": -3.295742
+    },
+    "slot_vol_12": {
+      "f32": -8.667446
+    },
+    "slot_vol_2": {
+      "f32": -10.668985
+    },
+    "slot_vol_3": {
+      "f32": -3.8329086
+    },
+    "slot_vol_4": {
+      "f32": -7.5941124
+    },
+    "slot_vol_5": {
+      "f32": -4.920632
+    },
+    "slot_vol_6": {
+      "f32": -8.565426
+    },
+    "slot_vol_7": {
+      "f32": -11.747776
+    },
+    "slot_vol_8": {
+      "f32": -10.54877
+    },
+    "slot_vol_9": {
+      "f32": -10.647072
+    },
+    "slot_width_1": {
+      "f32": 1.0
+    },
+    "slot_width_10": {
+      "f32": 1.0
+    },
+    "slot_width_11": {
+      "f32": 1.0
+    },
+    "slot_width_12": {
+      "f32": 1.0
+    },
+    "slot_width_2": {
+      "f32": 1.0
+    },
+    "slot_width_3": {
+      "f32": 1.0
+    },
+    "slot_width_4": {
+      "f32": 1.0
+    },
+    "slot_width_5": {
+      "f32": 1.0
+    },
+    "slot_width_6": {
+      "f32": 1.0
+    },
+    "slot_width_7": {
+      "f32": 1.0
+    },
+    "slot_width_8": {
+      "f32": 1.0
+    },
+    "slot_width_9": {
+      "f32": 1.0
+    },
+    "synth_lock": {
+      "bool": false
+    },
+    "synth_mute": {
+      "bool": false
+    },
+    "synth_solo": {
+      "bool": false
+    },
+    "tokick_level": {
+      "f32": 1.0
+    },
+    "tokick_lowcut": {
+      "f32": 20.0
+    },
+    "tokick_mode": {
+      "i32": 0
+    },
+    "tokick_on": {
+      "bool": true
+    },
+    "tokick_tilt": {
+      "f32": 1.0
+    },
+    "tokick_width": {
+      "f32": 0.0
+    },
+    "velocity_sens": {
+      "f32": 0.5
+    }
+  },
+  "fields": {
+    "samples": "[null,null,null,{\"name\":\"beta.wav\",\"sample_rate\":48000.0,\"channels\":1,\"data\":\"AAAAAHd1TD35b8s9bU4XPtdhRz5Ed3U+aYyQPnPrpD6mpLc+HYjIPqRq1z4rJuQ+HZruPsCr9j5vRvw+1Vv/Pg7k/z6/3f0+FE75PrlA8j63x+g+SfvcPp75zj6K5r4+J+usPng1mT7k94M+iNFaPpODKz7B/fQ9w4GQPVZQqjzHGe+8E4ihvUzWAr7cmTO+DpJivlijh763opy+cxGwvs+9wb6betG+mR/fvtuJ6r4ynPO+aj/6vohi/r75+v++pQT/vgOC+74QfPW+MgLtvhMq4r55D9W+5NPFvkqetL6ymqG+tvmMvlHgbb7AbD++jA8PvtWIur2hKiq9tL0JPGaxbj1qSNw9VoIfPoZITz5y/Hw+ohSUPkYwqD62nbo+1C3LPjm22T69EeY+xCDwPpXJ9z6Z+Pw+iqD/Pp+6/z6VRv0+sUr4PrnT8D669OY++cbaPqdpzD5uAbw+XLipPh+9lT7fQoA+MgFTPtBgIz5NPeQ93eF+PaL0SjzV6Bm90YKyvS8kC74tozu+NkJqvvhEi76mBKC++yqzvhGHxL517NO+vjPhvgU77L4H5vS+pB77vurU/r5c//++/5r+vmWr+r6aOvS+GVnrvqId4L7hpNK+XRHDvtqKsb40Pp6+2FyJviY4Zr7aaTe+S8YGvv6Tqb3G0we9uLiJPO5tiD32EO09zaonPiIgVz6pN4I+H5KXPu9oqz5Nib0+0cTNPgvy2z6l7Oc+C5bxPn7V+D5ymP0+vtL/Pq1+/z4Wnfw+VzX3PkhV7z4GEeU+34LYPuHKyT66Drk+RHmmPvA5kj5FCXk+jyFLPkIyGz42bNM9wK1cPdB4gjvCOTy9lHDDvRBoE77pnkO+YuFxvpPcjr7xWqO+kDe2vhlCx77zTta+oTfjvhDb7b4lHva+sOv7vtk0/7438f++7h7+vqDC+b535/K+/J7pvu0A3r4UK9C+s0DAvpBqrr5J1pq+9LWFvm5/Xr6fWS++keb8vQGTmL2w5Mq8n4fOPGl5mT1ZyP09EscvPljoXj6e54U+qQSbPjCVrj4mZ8A+90zQPukd3j7Ituk+1vnyPmLP+T7zJf4+bfL/Pj0w/z5O4fs+Fw72Pn/F7T7EHOM+EC/WPoEdxz6gDrY+Ei6jPjisjj6renE+ODNDPnj4Ej6Ti8I9KWo6PRUFkbsQfV69MlDUvWShG75fjEu+8G55vr1pkr6Bpaa+ATe5vqvuyb7nodi+Ayvlvu9p7753RPe+fqb8vk6C/76N0P++dJD9vsTH+L7FgvG+\"},null,null,null,null,null,null,null,null]"
+  }
+}

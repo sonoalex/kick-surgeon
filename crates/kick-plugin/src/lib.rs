@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use triple_buffer::Output;
 
+mod compat;
 mod dragout;
 mod editor;
 mod export;
@@ -68,8 +69,10 @@ const PREVIEW_GAIN: f32 = 0.7;
 pub struct Shared {
     /// Set by the editor's Hit button; the audio thread triggers a kick and clears it.
     pub hit: AtomicBool,
-    /// Preview loop: a kick on every beat at [`LOOP_BPM`].
+    /// Preview loop: a kick on every beat at `loop_bpm()`.
     pub looping: AtomicBool,
+    /// The preview loop's tempo (f32 bits; 0 = [`LOOP_BPM`]). Kept while the plugin is loaded.
+    loop_bpm_bits: AtomicU32,
     /// Output peak (linear gain, as f32 bits) for the meter.
     peak_bits: AtomicU32,
     pub render_stats: Arc<RenderStats>,
@@ -176,6 +179,17 @@ impl Shared {
     /// The session's sample rate, or 0 before the plugin is initialised.
     pub fn sample_rate(&self) -> f32 {
         f32::from_bits(self.sample_rate_bits.load(Ordering::Relaxed))
+    }
+
+    pub fn loop_bpm(&self) -> f32 {
+        match f32::from_bits(self.loop_bpm_bits.load(Ordering::Relaxed)) {
+            b if b > 0.0 => b,
+            _ => LOOP_BPM,
+        }
+    }
+
+    pub fn set_loop_bpm(&self, bpm: f32) {
+        self.loop_bpm_bits.store(bpm.to_bits(), Ordering::Relaxed);
     }
 
     pub fn peak(&self) -> f32 {
@@ -288,6 +302,8 @@ impl Plugin for KickSurgeon {
     const VENDOR: &'static str = "Kick Surgeon";
     const URL: &'static str = "https://github.com/kicksurgeon/kicksurgeon";
     const EMAIL: &'static str = "";
+    /// Saved in every state (`PluginState::version`). A state from an older version that needs
+    /// changes before it loads goes through `filter_state`; see `compat.rs` for the rules.
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
     const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[AudioIOLayout {
@@ -387,7 +403,9 @@ impl Plugin for KickSurgeon {
             self.loop_countdown = 0;
         }
         self.was_looping = looping;
-        let beat_len = (60.0 / LOOP_BPM * self.sample_rate) as usize;
+        let beat_len = (60.0 / self.shared.loop_bpm() * self.sample_rate) as usize;
+        // A faster tempo takes effect from the next beat, not after the old, longer one.
+        self.loop_countdown = self.loop_countdown.min(beat_len);
 
         // A new library preview (or a stop): swap it in without blocking.
         if self.shared.preview_go.swap(false, Ordering::Acquire) {

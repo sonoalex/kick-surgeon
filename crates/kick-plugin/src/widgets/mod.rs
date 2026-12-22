@@ -1,5 +1,6 @@
 //! Custom widgets for the Kick Surgeon editor.
 
+pub mod bpm;
 pub mod draw;
 pub mod fader;
 pub mod fx_views;
@@ -11,6 +12,7 @@ pub mod meter;
 pub mod theme;
 pub mod waveform;
 
+pub use bpm::BpmField;
 pub use fader::Fader;
 pub use kick_view::{KickView, Show};
 pub use knob::Knob;

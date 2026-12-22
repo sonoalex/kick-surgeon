@@ -217,6 +217,13 @@ System Folders* and **Rescan**.
 - **GPL-3.0** because of nih-plug's VST3 bindings.
 
 ## 9. Next step
+**Beta (0.9.0-beta.1), closed, macOS first.** Done: version and BETA label, LICENSE,
+parameter IDs frozen with a saved beta state checked by tests (`compat.rs`), README for users
+and `docs/MANUAL.md`. Since M6 also: Randomise styles, + Samples with no-repeat rolls,
+Chaos (pitch, FX order) and its dice. Left for the beta: universal (arm64 + x86_64) bundle
+and a release zip, a project save/reopen pass in Live, Bitwig and Reaper (6.2), the CLAP
+state fixes, a GitHub repository and release.
+
 **M6: export and AU.** Done: **Drag kick to DAW** on macOS (`NSDraggingSource` on the view
 under the mouse; the file goes to `Exports/` named by preset and a hash of the audio),
 "Export…" and "Reveal", and FX latency compensation in the export (the transient is on

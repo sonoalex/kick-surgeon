@@ -18,7 +18,7 @@ use crate::params::LayerSwitches;
 use crate::presets::{self, Preset};
 use crate::widgets::theme::{self, Rgb};
 use crate::widgets::waveform::{self, DisplayMode};
-use crate::widgets::{Fader, Knob, Logo, Meter, Waveform};
+use crate::widgets::{BpmField, Fader, Knob, Logo, Meter, Waveform};
 use crate::{KickSurgeonParams, Shared, LOOP_BPM};
 use library_ui::LibSource;
 use std::path::PathBuf;
@@ -124,6 +124,8 @@ struct UiData {
     params: Arc<KickSurgeonParams>,
     shared: Arc<Shared>,
     looping: bool,
+    /// The preview loop's tempo.
+    loop_bpm: f32,
     tab: Tab,
     /// Kick tab: the row shown in the inspector.
     selected: Selected,
@@ -202,6 +204,7 @@ struct UiData {
 enum UiEvent {
     Hit,
     ToggleLoop,
+    SetLoopBpm(f32),
     SetTab(Tab),
     Select(Selected),
     ToggleShowAll,
@@ -361,6 +364,10 @@ impl Model for UiData {
             UiEvent::Undo => self.step_history(false),
             UiEvent::Redo => self.step_history(true),
             UiEvent::Hit => self.shared.hit.store(true, Ordering::Relaxed),
+            UiEvent::SetLoopBpm(bpm) => {
+                self.loop_bpm = *bpm;
+                self.shared.set_loop_bpm(*bpm);
+            }
             UiEvent::ToggleLoop => {
                 self.looping = !self.looping;
                 self.shared.looping.store(self.looping, Ordering::Relaxed);
@@ -525,6 +532,7 @@ pub(crate) fn create(
             params: params.clone(),
             shared: shared.clone(),
             looping: shared.looping.load(Ordering::Relaxed),
+            loop_bpm: shared.loop_bpm(),
             tab: Tab::Synth,
             selected: Selected::Synth,
             show_all: false,
@@ -609,7 +617,7 @@ fn header(cx: &mut Context) {
             Logo::new(cx).width(Pixels(32.0)).height(Pixels(32.0));
             VStack::new(cx, |cx| {
                 Label::new(cx, "Kick Surgeon").class("brand");
-                Label::new(cx, "OPEN-SOURCE · v0.1").class("meta");
+                Label::new(cx, concat!("BETA · v", env!("CARGO_PKG_VERSION"))).class("meta");
             })
             .width(Auto)
             .height(Auto)
@@ -736,12 +744,22 @@ fn footer(cx: &mut Context) {
         Button::new(
             cx,
             |cx| cx.emit(UiEvent::ToggleLoop),
-            |cx| Label::new(cx, &format!("Loop {LOOP_BPM:.0} BPM")),
+            |cx| Label::new(cx, "Loop"),
         )
         .class("audition")
         .toggle_class("on", UiData::looping)
         .tooltip(|cx| {
             Label::new(cx, "A kick on every beat");
+        });
+        BpmField::new(cx, UiData::loop_bpm, LOOP_BPM, |cx, bpm| {
+            cx.emit(UiEvent::SetLoopBpm(bpm))
+        })
+        .cursor(CursorIcon::NsResize)
+        .tooltip(|cx| {
+            Label::new(
+                cx,
+                "Loop tempo: drag up/down (Shift: fine), scroll, double-click for 128",
+            );
         });
     })
     .class("footer")
