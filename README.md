@@ -30,7 +30,7 @@ knobs while it plays.
 A MIDI keyboard also works (`--midi-input`, see `--help`). Knobs: drag up/down, Shift for fine
 control, double-click to reset, scroll to nudge.
 
-## Kick tab: sample layers
+## Layers tab (2): synth + sample layers
 
 **+ Add sample** loads a WAV, FLAC or MP3 into the next free slot (longer files keep their first
 3 s). Each row shows the layer on the timeline:
@@ -79,7 +79,7 @@ ceiling, and the look-ahead (like the oversampling) delays the kick slightly, th
 playback and export. The Output strip compares the kick before (grey) and after (white) the chain, with its
 peak and loudness (LUFS, ungated, for a single hit); **Before / After** switches the whole
 chain, and **Clip preview** marks in red where the output passes 0 dBFS. Every module starts
-bypassed, so a new instance sounds like the Synth and Kick tabs alone.
+bypassed, so a new instance sounds like the Synth and Layers tabs alone.
 
 The chain runs on the audio thread after the voice (so it also shapes the key-followed
 layers), and starts from a clean state on each hit from silence, exactly as the export does.
@@ -110,7 +110,7 @@ one change (its undo and automation follow).
 
 ## Sample library
 
-**Library** in the Kick tab opens the panel in place of the inspector:
+**Library** in the Layers tab opens the panel in place of the inspector:
 
 - **Factory**: 39 one-shots in five categories (Kicks, Clicks & Tops, Bodies & Subs,
   Rumbles, Noise & Texture). They are not files: each is a recipe for Kickforge's own synth,
@@ -184,8 +184,8 @@ Key Follow, FX, Velocity and Output act immediately. Each layer also has On, Mut
 | | Tilt | ±6 dB | Tilt EQ around 1 kHz |
 | | Low cut | Off–300 Hz | 12 dB/oct high-pass |
 | | Width | Mono–200 % | Stereo width (Mono by default) |
-| | Mode | As 1 layer / Per layer | How the layers join the Kick tab (Per layer rows: later) |
-| Kick tab | Synth Mute / Solo | on/off | The Synth row in the stack |
+| | Mode | As 1 layer / Per layer | How the layers join the Layers tab (Per layer rows: later) |
+| Layers tab | Synth Mute / Solo | on/off | The Synth row in the stack |
 | | Auto Gain | on/off | Normalise the kick's peak to −1 dBFS (default on) |
 | Slot 01–12 | Start | 0–1000 ms | Position on the timeline |
 | | Trim | 0–2000 ms | How far into the sample playback starts |
