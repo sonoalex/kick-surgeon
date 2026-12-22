@@ -12,7 +12,7 @@ use nih_plug_vizia::widgets::{ParamEvent, RawParamEvent};
 use std::sync::Arc;
 
 use super::theme::{self, Rgb};
-use crate::KickforgeParams;
+use crate::KickSurgeonParams;
 
 /// Sample rate of the lane preview render.
 const PREVIEW_SR: f32 = 8_000.0;
@@ -23,7 +23,7 @@ const MIN_LENGTH_MS: f32 = 5.0;
 
 /// Length of the Kick tab's timeline, in seconds: at least 600 ms, longer when a layer ends
 /// later (rounded up to 100 ms, at most 3 s).
-pub fn timeline_seconds(params: &KickforgeParams) -> f32 {
+pub fn timeline_seconds(params: &KickSurgeonParams) -> f32 {
     let patch = params.patch();
     let end = patch.slots.iter().map(|s| s.end_s()).fold(0.0f32, f32::max);
     ((end * 10.0).ceil() / 10.0).clamp(0.6, 3.0)
@@ -48,7 +48,7 @@ struct Drag {
 }
 
 pub struct Lane {
-    params: Arc<KickforgeParams>,
+    params: Arc<KickSurgeonParams>,
     slot: usize,
     color: Rgb,
     drag: Option<Drag>,
@@ -58,7 +58,7 @@ pub struct Lane {
 impl Lane {
     pub fn new(
         cx: &mut Context,
-        params: Arc<KickforgeParams>,
+        params: Arc<KickSurgeonParams>,
         slot: usize,
         color: Rgb,
         on_select: impl Fn(&mut EventContext) + 'static,

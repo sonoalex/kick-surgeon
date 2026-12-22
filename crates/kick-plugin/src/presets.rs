@@ -13,12 +13,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::KickforgeParams;
+use crate::KickSurgeonParams;
 
 /// The persisted field that holds the editor's size: not part of a preset.
 const EDITOR_FIELD: &str = "editor-state";
 /// File extension of user presets.
-pub const EXTENSION: &str = "kfpreset";
+pub const EXTENSION: &str = "kspreset";
+/// Extension of presets saved before the rename; still read.
+const LEGACY_EXTENSION: &str = "kfpreset";
 /// Category of presets saved by the user.
 pub const USER: &str = "User";
 
@@ -39,12 +41,14 @@ struct PresetFile {
     state: PluginState,
 }
 
-const FORMAT: &str = "kickforge-preset-1";
+const FORMAT: &str = "kick-surgeon-preset-1";
+/// The format of presets saved before the rename (same content).
+const LEGACY_FORMAT: &str = "kickforge-preset-1";
 
 // ---------------------------------------------------------------- state helpers
 
 /// The state of a parameter object, as a preset (no editor size).
-pub fn state_of(params: &KickforgeParams) -> PluginState {
+pub fn state_of(params: &KickSurgeonParams) -> PluginState {
     let values = params
         .param_map()
         .into_iter()
@@ -83,23 +87,51 @@ pub fn as_preset(mut state: PluginState) -> PluginState {
 
 /// The default kick: every parameter at its default, no samples.
 pub fn default_state() -> PluginState {
-    state_of(&KickforgeParams::default())
+    state_of(&KickSurgeonParams::default())
 }
 
 // ---------------------------------------------------------------- user presets
 
 /// Where user presets live.
 pub fn user_dir() -> Option<PathBuf> {
+    let (data, legacy) = data_dirs()?;
+    // Tests never move the real user folder (`legacy_data_folder_moves_once` uses a temp one).
+    if !cfg!(test) {
+        migrate_legacy(&legacy, &data);
+    }
+    let presets = if cfg!(any(target_os = "macos", target_os = "windows")) {
+        "Presets"
+    } else {
+        "presets"
+    };
+    Some(data.join(presets))
+}
+
+/// The user data folder, and where it was before the rename (Kickforge).
+fn data_dirs() -> Option<(PathBuf, PathBuf)> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
-    if cfg!(target_os = "macos") {
-        home.map(|h| h.join("Library/Application Support/Kickforge/Presets"))
+    let base = if cfg!(target_os = "macos") {
+        home?.join("Library/Application Support")
     } else if cfg!(target_os = "windows") {
-        std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("Kickforge").join("Presets"))
+        PathBuf::from(std::env::var_os("APPDATA")?)
     } else {
         std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
-            .or_else(|| home.map(|h| h.join(".local/share")))
-            .map(|d| d.join("kickforge").join("presets"))
+            .or_else(|| home.map(|h| h.join(".local/share")))?
+    };
+    let (new, old) = if cfg!(any(target_os = "macos", target_os = "windows")) {
+        ("Kick Surgeon", "Kickforge")
+    } else {
+        ("kick-surgeon", "kickforge")
+    };
+    Some((base.join(new), base.join(old)))
+}
+
+/// Moves the user data from its pre-rename folder, once: only when the new folder does not
+/// exist yet. Failing leaves both as they are (the old presets stay where they were).
+fn migrate_legacy(legacy: &Path, data: &Path) {
+    if legacy.is_dir() && !data.exists() {
+        let _ = std::fs::rename(legacy, data);
     }
 }
 
@@ -111,7 +143,10 @@ pub fn load_dir(dir: &Path) -> Vec<Preset> {
     let mut presets: Vec<Preset> = entries
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == EXTENSION))
+        .filter(|p| {
+            p.extension()
+                .is_some_and(|e| e == EXTENSION || e == LEGACY_EXTENSION)
+        })
         .filter_map(|p| read(&p).ok())
         .collect();
     presets.sort_by_key(|p| p.name.to_lowercase());
@@ -121,8 +156,8 @@ pub fn load_dir(dir: &Path) -> Vec<Preset> {
 pub fn read(path: &Path) -> Result<Preset, String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let file: PresetFile = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-    if file.format != FORMAT {
-        return Err(format!("not a Kickforge preset ({})", file.format));
+    if file.format != FORMAT && file.format != LEGACY_FORMAT {
+        return Err(format!("not a Kick Surgeon preset ({})", file.format));
     }
     Ok(Preset {
         name: file.name,
@@ -148,6 +183,8 @@ pub fn write(dir: &Path, name: &str, state: &PluginState) -> Result<Preset, Stri
     };
     let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
     std::fs::write(&path, json).map_err(|e| e.to_string())?;
+    // A pre-rename file of the same name is replaced by this one.
+    let _ = std::fs::remove_file(path.with_extension(LEGACY_EXTENSION));
     Ok(Preset {
         name: name.to_string(),
         category: USER.to_string(),
@@ -755,6 +792,37 @@ pub fn randomise(state: &mut PluginState, rng: &mut fastrand::Rng) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn legacy_data_folder_moves_once() {
+        let root = std::env::temp_dir().join(format!("ks-migrate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (old, new) = (root.join("Kickforge"), root.join("Kick Surgeon"));
+        std::fs::create_dir_all(old.join("Presets")).unwrap();
+        std::fs::write(old.join("Presets/a.txt"), "x").unwrap();
+        migrate_legacy(&old, &new);
+        assert!(new.join("Presets/a.txt").is_file() && !old.exists());
+        // An existing new folder is never replaced.
+        std::fs::create_dir_all(&old).unwrap();
+        migrate_legacy(&old, &new);
+        assert!(old.exists() && new.join("Presets/a.txt").is_file());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn presets_saved_before_the_rename_still_load() {
+        let dir = std::env::temp_dir().join(format!("ks-legacy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("old.kfpreset");
+        let file = PresetFile {
+            format: LEGACY_FORMAT.into(),
+            name: "Old".into(),
+            state: default_state(),
+        };
+        std::fs::write(&path, serde_json::to_string(&file).unwrap()).unwrap();
+        assert_eq!(read(&path).unwrap().name, "Old");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     #[test]
     fn replaced_samples_land_in_the_state_with_their_length() {
         let mut state = default_state();
@@ -777,7 +845,7 @@ mod tests {
     /// Every factory edit names a real parameter, with a value in its range and type.
     #[test]
     fn factory_presets_are_valid() {
-        let params = KickforgeParams::default();
+        let params = KickSurgeonParams::default();
         let map: BTreeMap<String, ParamPtr> = params
             .param_map()
             .into_iter()
@@ -878,14 +946,14 @@ mod tests {
 
     #[test]
     fn user_presets_round_trip_on_disk() {
-        let dir = std::env::temp_dir().join(format!("kickforge-presets-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kick-surgeon-presets-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut state = factory()[3].state.clone();
         state.fields.insert(EDITOR_FIELD.into(), "{}".into());
         let saved = write(&dir, "My: Kick/1", &state).unwrap();
         assert_eq!(
             saved.path.as_ref().unwrap().file_name().unwrap(),
-            "My_ Kick_1.kfpreset"
+            "My_ Kick_1.kspreset"
         );
         let loaded = load_dir(&dir);
         assert_eq!(loaded.len(), 1);

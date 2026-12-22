@@ -1,4 +1,4 @@
-/* Kickforge editor styles: dark theme from the UI mockup. Keep in sync with widgets/theme.rs.
+/* Kick Surgeon editor styles: dark theme from the UI mockup. Keep in sync with widgets/theme.rs.
  * vizia notes: font-size has no unit; "1s" is a stretch (flex) unit. */
 
 .root {

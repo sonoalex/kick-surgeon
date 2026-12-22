@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use super::theme::{self, Rgb};
 use crate::render_thread::RenderStats;
-use crate::KickforgeParams;
+use crate::KickSurgeonParams;
 
 /// Sample rate for the curves that run audio through a module (Transient).
 const CURVE_SR: f32 = 8_000.0;
@@ -20,7 +20,7 @@ const F_MAX: f32 = 20_000.0;
 
 /// A module's curve: a grey reference (what goes in) and the module's effect in its colour.
 pub struct FxCurve {
-    params: Arc<KickforgeParams>,
+    params: Arc<KickSurgeonParams>,
     module: Module,
     color: Rgb,
 }
@@ -28,7 +28,7 @@ pub struct FxCurve {
 impl FxCurve {
     pub fn new(
         cx: &mut Context,
-        params: Arc<KickforgeParams>,
+        params: Arc<KickSurgeonParams>,
         module: Module,
         color: Rgb,
     ) -> Handle<'_, Self> {
@@ -208,7 +208,7 @@ impl View for FxCurve {
 /// The summed kick before (grey) and after (white) the chain. With Clip preview on, the
 /// columns where the output (after the Output knob) would pass 0 dBFS are marked red.
 pub struct FxOutput {
-    params: Arc<KickforgeParams>,
+    params: Arc<KickSurgeonParams>,
     stats: Arc<RenderStats>,
     clip_preview: bool,
 }
@@ -216,7 +216,7 @@ pub struct FxOutput {
 impl FxOutput {
     pub fn new<L: Lens<Target = bool>>(
         cx: &mut Context,
-        params: Arc<KickforgeParams>,
+        params: Arc<KickSurgeonParams>,
         stats: Arc<RenderStats>,
         clip_preview: L,
     ) -> Handle<'_, Self> {

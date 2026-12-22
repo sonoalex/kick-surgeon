@@ -56,7 +56,7 @@ mod mac {
         static SOURCE: OnceLock<usize> = OnceLock::new();
         let ptr = *SOURCE.get_or_init(|| {
             let name = format!(
-                "KickforgeDragSource_{:x}",
+                "KickSurgeonDragSource_{:x}",
                 operation_mask as *const () as usize
             );
             let name = CString::new(name).expect("no NUL in the class name");

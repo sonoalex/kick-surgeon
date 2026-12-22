@@ -11,7 +11,7 @@ use nih_plug::prelude::{GuiContext, ParamPtr, Params};
 use std::time::{Duration, Instant};
 
 use crate::samples::SampleBank;
-use crate::KickforgeParams;
+use crate::KickSurgeonParams;
 use kick_core::SampleRef;
 
 /// Steps kept.
@@ -28,7 +28,7 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    pub fn capture(params: &KickforgeParams) -> Self {
+    pub fn capture(params: &KickSurgeonParams) -> Self {
         let values = params
             .param_map()
             .iter()
@@ -45,7 +45,7 @@ impl Snapshot {
     }
 
     /// Sets every parameter that differs (as host gestures) and the samples.
-    pub fn restore(&self, params: &KickforgeParams, gui: &dyn GuiContext) {
+    pub fn restore(&self, params: &KickSurgeonParams, gui: &dyn GuiContext) {
         let map: Vec<ParamPtr> = params.param_map().into_iter().map(|(_, p, _)| p).collect();
         for (ptr, &value) in map.iter().zip(&self.values) {
             // SAFETY: as above; the GUI context outlives the editor.

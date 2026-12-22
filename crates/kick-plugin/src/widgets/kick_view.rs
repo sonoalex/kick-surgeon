@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use super::lane::timeline_seconds;
 use super::theme::{self, Rgb};
-use crate::KickforgeParams;
+use crate::KickSurgeonParams;
 
 const PREVIEW_SR: f32 = 8_000.0;
 
@@ -23,7 +23,7 @@ pub enum Show {
 }
 
 pub struct KickView {
-    params: Arc<KickforgeParams>,
+    params: Arc<KickSurgeonParams>,
     show: Show,
     color: Rgb,
 }
@@ -31,7 +31,7 @@ pub struct KickView {
 impl KickView {
     pub fn new(
         cx: &mut Context,
-        params: Arc<KickforgeParams>,
+        params: Arc<KickSurgeonParams>,
         show: Show,
         color: Rgb,
     ) -> Handle<'_, Self> {

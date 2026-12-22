@@ -1,6 +1,6 @@
 [package]
 name = "kick_plugin"
-description = "Kickforge: open-source techno kick builder (CLAP / VST3)"
+description = "Kick Surgeon: open-source techno kick builder (CLAP / VST3)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,7 +10,7 @@ authors.workspace = true
 crate-type = ["cdylib", "lib"]
 
 [[bin]]
-name = "kickforge"
+name = "kick-surgeon"
 path = "src/main.rs"
 
 [dependencies]

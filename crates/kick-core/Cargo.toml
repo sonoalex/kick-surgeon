@@ -1,6 +1,6 @@
 [package]
 name = "kick-core"
-description = "Kickforge sound engine: pure DSP, no plugin or GUI dependencies"
+description = "Kick Surgeon sound engine: pure DSP, no plugin or GUI dependencies"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

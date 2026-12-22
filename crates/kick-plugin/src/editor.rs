@@ -1,4 +1,4 @@
-//! Kickforge editor (vizia), following the dark UI mockup: header, three tabs
+//! Kick Surgeon editor (vizia), following the dark UI mockup: header, three tabs
 //! (Kick · Synth · FX), kick display, layer mix and one panel per synth layer.
 //!
 //! The Kick, Synth and FX tabs, presets, the sample library and export (drag-out, Export…,
@@ -19,7 +19,7 @@ use crate::presets::{self, Preset};
 use crate::widgets::theme::{self, Rgb};
 use crate::widgets::waveform::{self, DisplayMode};
 use crate::widgets::{Fader, Knob, Logo, Meter, Waveform};
-use crate::{KickforgeParams, Shared, LOOP_BPM};
+use crate::{KickSurgeonParams, Shared, LOOP_BPM};
 use library_ui::LibSource;
 use std::path::PathBuf;
 
@@ -61,7 +61,7 @@ impl Tab {
     }
 
     /// One line on the tab with what the step holds now.
-    fn summary(self, p: &KickforgeParams) -> String {
+    fn summary(self, p: &KickSurgeonParams) -> String {
         match self {
             Tab::Synth => {
                 let patch = p.patch();
@@ -121,7 +121,7 @@ use kick_tab::Selected;
 
 #[derive(Lens)]
 struct UiData {
-    params: Arc<KickforgeParams>,
+    params: Arc<KickSurgeonParams>,
     shared: Arc<Shared>,
     looping: bool,
     tab: Tab,
@@ -491,7 +491,7 @@ impl Model for UiData {
 }
 
 pub(crate) fn create(
-    params: Arc<KickforgeParams>,
+    params: Arc<KickSurgeonParams>,
     shared: Arc<Shared>,
     editor_state: Arc<ViziaState>,
 ) -> Option<Box<dyn Editor>> {
@@ -589,7 +589,7 @@ fn header(cx: &mut Context) {
         HStack::new(cx, |cx| {
             Logo::new(cx).width(Pixels(32.0)).height(Pixels(32.0));
             VStack::new(cx, |cx| {
-                Label::new(cx, "Kickforge").class("brand");
+                Label::new(cx, "Kick Surgeon").class("brand");
                 Label::new(cx, "OPEN-SOURCE · v0.1").class("meta");
             })
             .width(Auto)
@@ -738,7 +738,7 @@ fn footer(cx: &mut Context) {
 
 // ---------------------------------------------------------------- synth tab
 
-fn synth_page(cx: &mut Context, params: Arc<KickforgeParams>) {
+fn synth_page(cx: &mut Context, params: Arc<KickSurgeonParams>) {
     VStack::new(cx, move |cx| {
         let params = params.clone();
         HStack::new(cx, move |cx| {
@@ -760,7 +760,7 @@ fn synth_page(cx: &mut Context, params: Arc<KickforgeParams>) {
     .row_between(Pixels(16.0));
 }
 
-fn display(cx: &mut Context, params: Arc<KickforgeParams>) {
+fn display(cx: &mut Context, params: Arc<KickSurgeonParams>) {
     VStack::new(cx, move |cx| {
         HStack::new(cx, |cx| {
             for (mode, name) in [
@@ -963,7 +963,7 @@ fn layer_mix(cx: &mut Context) {
     .row_between(Pixels(10.0));
 }
 
-type ParamsRef<P> = fn(&Arc<KickforgeParams>) -> &P;
+type ParamsRef<P> = fn(&Arc<KickSurgeonParams>) -> &P;
 
 /// One channel of the layer mix: name, level fader, value, mute and solo.
 fn strip(
@@ -1000,7 +1000,7 @@ fn strip(
 /// Lens: is this boolean parameter on?
 fn on_lens<F>(param: F) -> impl Lens<Target = bool>
 where
-    F: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
+    F: Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync + 'static,
 {
     ParamWidgetBase::make_lens(UiData::params, param, |p| p.value())
 }
@@ -1008,7 +1008,7 @@ where
 /// Flips a boolean parameter as one host automation gesture.
 fn flip<F>(cx: &mut EventContext, param: F)
 where
-    F: Fn(&Arc<KickforgeParams>) -> &BoolParam,
+    F: Fn(&Arc<KickSurgeonParams>) -> &BoolParam,
 {
     let params = UiData::params.get(cx);
     let p = param(&params);
@@ -1020,7 +1020,7 @@ where
 /// Small round M / S button bound to a boolean parameter.
 fn toggle_button<F>(cx: &mut Context, text: &str, tooltip: &str, param: F)
 where
-    F: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
+    F: Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync + 'static,
 {
     let tooltip = tooltip.to_string();
     Label::new(cx, text)
@@ -1036,7 +1036,7 @@ where
 /// Panel header: colour dot, name, and the layer's power switch.
 fn panel_header<F>(cx: &mut Context, name: &str, color: Rgb, power: F)
 where
-    F: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
+    F: Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync + 'static,
 {
     HStack::new(cx, move |cx| {
         Element::new(cx)
@@ -1071,7 +1071,7 @@ where
 fn enum_segmented<E, F>(cx: &mut Context, param: F, extra: &[(&str, &str)])
 where
     E: Enum + PartialEq + 'static,
-    F: Fn(&Arc<KickforgeParams>) -> &EnumParam<E> + Copy + Send + Sync + 'static,
+    F: Fn(&Arc<KickSurgeonParams>) -> &EnumParam<E> + Copy + Send + Sync + 'static,
 {
     HStack::new(cx, |cx| {
         for (i, option) in E::variants().iter().enumerate() {
@@ -1109,7 +1109,7 @@ where
 /// A chip that toggles a boolean parameter, inside a segmented row.
 fn toggle_chip<F>(cx: &mut Context, text: &str, param: F)
 where
-    F: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
+    F: Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync + 'static,
 {
     Label::new(cx, text)
         .class("seg")
@@ -1127,7 +1127,7 @@ fn layer_panel<F>(
     power: F,
     content: impl FnOnce(&mut Context),
 ) where
-    F: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
+    F: Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync + 'static,
 {
     VStack::new(cx, |cx| {
         panel_header(cx, name, color, power);
@@ -1247,7 +1247,7 @@ fn to_kick_panel(cx: &mut Context) {
 fn knob<P, F>(cx: &mut Context, name: &str, param: F, color: Rgb)
 where
     P: Param + 'static,
-    F: Fn(&Arc<KickforgeParams>) -> &P + Copy + 'static,
+    F: Fn(&Arc<KickSurgeonParams>) -> &P + Copy + 'static,
 {
     VStack::new(cx, |cx| {
         Knob::new(cx, UiData::params, param, theme::vg(color))
@@ -1294,11 +1294,11 @@ fn note_name(hz: f32) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::{note_name, Tab};
-    use crate::KickforgeParams;
+    use crate::KickSurgeonParams;
 
     #[test]
     fn tab_summaries_describe_the_default_kick() {
-        let p = KickforgeParams::default();
+        let p = KickSurgeonParams::default();
         let synth = Tab::Synth.summary(&p);
         assert!(synth.contains("Body"), "{synth}");
         assert_eq!(Tab::Kick.summary(&p), "synth only");

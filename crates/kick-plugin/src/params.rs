@@ -229,7 +229,7 @@ impl LayerSwitches {
 }
 
 #[derive(Params)]
-pub struct KickforgeParams {
+pub struct KickSurgeonParams {
     // ---- render: body layer
     #[id = "body_wave"]
     pub body_wave: EnumParam<BodyWave>,
@@ -340,7 +340,7 @@ pub struct KickforgeParams {
     pub editor_state: Arc<ViziaState>,
 }
 
-impl KickforgeParams {
+impl KickSurgeonParams {
     /// The current render parameters. Safe to call from any thread.
     pub fn patch(&self) -> KickPatch {
         KickPatch {
@@ -546,7 +546,7 @@ fn decibels(name: &str, default_db: f32, min_db: f32, max_db: f32) -> FloatParam
     .with_string_to_value(formatters::s2v_f32_gain_to_db())
 }
 
-impl Default for KickforgeParams {
+impl Default for KickSurgeonParams {
     fn default() -> Self {
         let d = BodyParams::default();
         let c = ClickParams::default();
@@ -664,7 +664,7 @@ mod tests {
     /// value -> text -> value -> text gives the same text, across each parameter's range.
     #[test]
     fn text_round_trips() {
-        let params = KickforgeParams::default();
+        let params = KickSurgeonParams::default();
         for (id, ptr, _) in params.param_map() {
             for i in 0..=200 {
                 let normalized = i as f32 / 200.0;
@@ -684,14 +684,14 @@ mod tests {
     /// What a host saves and restores: samples come back with their slot settings.
     #[test]
     fn samples_survive_a_state_round_trip() {
-        let params = KickforgeParams::default();
+        let params = KickSurgeonParams::default();
         let x: Vec<f32> = (0..4800).map(|i| (i as f32 * 0.02).sin() * 0.7).collect();
         let y: Vec<f32> = x.iter().map(|v| -v).collect();
         params.samples.write().unwrap().slots[3] =
             Some(kick_core::Sample::new("punch.wav", 44_100.0, x, y).into());
         let saved = params.serialize_fields();
 
-        let restored = KickforgeParams::default();
+        let restored = KickSurgeonParams::default();
         restored.deserialize_fields(&saved);
         let a = params.patch();
         let b = restored.patch();
@@ -709,7 +709,7 @@ mod tests {
 
     #[test]
     fn defaults_build_the_engine_defaults() {
-        let patch = KickforgeParams::default().patch();
+        let patch = KickSurgeonParams::default().patch();
         let expected = KickPatch::default();
         // Compare to 4 decimals: ms -> s conversions are not exact in f32.
         let same = |a: &dyn std::fmt::Debug, b: &dyn std::fmt::Debug| {

@@ -6,7 +6,7 @@ members = ["crates/kick-core", "crates/kick-plugin", "crates/kick-render", "xtas
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-authors = ["Kickforge contributors"]
+authors = ["Kick Surgeon contributors"]
 
 [workspace.dependencies]
 # Pinned commit so builds are reproducible.

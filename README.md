@@ -1,4 +1,4 @@
-# Kickforge
+# Kick Surgeon
 
 Open-source techno kick builder, written in Rust. Builds as **VST3** and **CLAP**.
 
@@ -15,16 +15,16 @@ Open-source techno kick builder, written in Rust. Builds as **VST3** and **CLAP*
 ```sh
 cargo test --workspace                      # engine, render-thread and editor tests
 cargo bench -p kick-core                    # render and playback timings
-cargo xtask bundle kick_plugin --release    # -> target/bundled/Kickforge.{vst3,clap}
+cargo xtask bundle kick_plugin --release    # -> target/bundled/Kick Surgeon.{vst3,clap}
 ```
 
 ## Standalone app (UI + sound, no DAW)
 
 ```sh
-cargo run -p kick_plugin --bin kickforge --release
+cargo run -p kick_plugin --bin kick-surgeon --release
 ```
 
-Opens the Kickforge window and plays through the default audio output. Press **Hit** for one
+Opens the Kick Surgeon window and plays through the default audio output. Press **Hit** for one
 kick (or click the waveform), or **Loop 128 BPM** for a four-on-the-floor loop, and turn the
 knobs while it plays.
 A MIDI keyboard also works (`--midi-input`, see `--help`). Knobs: drag up/down, Shift for fine
@@ -94,9 +94,9 @@ User). A preset is the whole kick: synth layers, sample slots **with their audio
 chain and the output settings (not the window size). Factory presets use only the synth
 layers, so loading one empties the slots.
 
-- **Save** asks for a name and writes a `.kfpreset` file (JSON) to the user folder:
-  `~/Library/Application Support/Kickforge/Presets` on macOS, `%APPDATA%\Kickforge\Presets`
-  on Windows, `~/.local/share/kickforge/presets` on Linux. The same name overwrites. Files
+- **Save** asks for a name and writes a `.kspreset` file (JSON) to the user folder:
+  `~/Library/Application Support/Kick Surgeon/Presets` on macOS, `%APPDATA%\Kick Surgeon\Presets`
+  on Windows, `~/.local/share/kick-surgeon/presets` on Linux. The same name overwrites. Files
   copied into that folder show up after **Rescan**.
 - **A / B**: two sounds to compare. Switching keeps the side you leave; the first switch to
   B copies A.
@@ -119,13 +119,13 @@ project).
 **Library** in the Layers tab opens the panel in place of the inspector:
 
 - **Factory**: 39 one-shots in five categories (Kicks, Clicks & Tops, Bodies & Subs,
-  Rumbles, Noise & Texture). They are not files: each is a recipe for Kickforge's own synth,
+  Rumbles, Noise & Texture). They are not files: each is a recipe for Kick Surgeon's own synth,
   rendered when you preview or load it, so they are original (same licence as the code).
-- **My samples**: WAV, FLAC and MP3 files in `~/Library/Application Support/Kickforge/Samples`
+- **My samples**: WAV, FLAC and MP3 files in `~/Library/Application Support/Kick Surgeon/Samples`
   (macOS; next to the presets folder elsewhere), plus folders added with **Add folder…**.
   A file's category is the subfolder it is in. **Rescan** after adding files.
 - **★**: favourites (☆ on an item). Favourites and added folders are kept in `library.json`
-  in the same Kickforge folder.
+  in the same Kick Surgeon folder.
 
 Search matches names and categories. **▶** previews an item (once, without the FX chain;
 click again to stop). Drag an item onto a slot row to load it there (replacing what it
@@ -150,7 +150,7 @@ cargo run -p kick-render --release -- --help
 ```
 
 1. In Live, open **Settings → Plug-Ins**, turn on **Use VST3 Plug-In System Folders** and click **Rescan**.
-2. In the browser, open **Plug-Ins → VST3 → Kickforge** and drag **Kickforge** onto a MIDI track
+2. In the browser, open **Plug-Ins → VST3 → Kick Surgeon** and drag **Kick Surgeon** onto a MIDI track
    (or onto a Drum Rack pad).
 3. Play any note. Every note-on restarts the kick.
 4. Click the device's **wrench / Configure** button to see and automate the parameters.

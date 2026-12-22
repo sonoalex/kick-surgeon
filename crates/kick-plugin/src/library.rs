@@ -1,6 +1,6 @@
 //! The sample library: factory samples, the user's sample folders, and favourites.
 //!
-//! **Factory samples** are not files: each is a recipe for Kickforge's own synth engine, rendered
+//! **Factory samples** are not files: each is a recipe for Kick Surgeon's own synth engine, rendered
 //! on demand (a few ms). So they are original by construction, need no assets in the repo,
 //! and sound the same everywhere. Their sample names start with `Factory/`.
 //!
@@ -341,7 +341,7 @@ pub fn factory_items() -> Vec<Item> {
 
 // ---------------------------------------------------------------- user folders
 
-/// Kickforge's folder for user data (the presets folder's parent).
+/// Kick Surgeon's folder for user data (the presets folder's parent).
 pub fn data_dir() -> Option<PathBuf> {
     crate::presets::user_dir().and_then(|p| p.parent().map(Path::to_path_buf))
 }
@@ -609,7 +609,7 @@ mod tests {
 
     #[test]
     fn scan_finds_audio_by_folder() {
-        let root = std::env::temp_dir().join(format!("kickforge-lib-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("kick-surgeon-lib-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("Kicks/deep")).unwrap();
         std::fs::create_dir_all(root.join(".hidden")).unwrap();
@@ -642,7 +642,8 @@ mod tests {
 
     #[test]
     fn settings_round_trip() {
-        let path = std::env::temp_dir().join(format!("kickforge-lib-{}.json", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("kick-surgeon-lib-{}.json", std::process::id()));
         let mut s = Settings::default();
         s.favourites.insert("factory:Kicks/Punch 01".into());
         s.folders.push("/tmp/x".into());

@@ -16,7 +16,7 @@ use crate::fx_params::{FxSlot, Oversample};
 use crate::widgets::fx_views::{output_summary, FxCurve, FxOutput};
 use crate::widgets::theme::{self, Rgb};
 use crate::widgets::Meter;
-use crate::KickforgeParams;
+use crate::KickSurgeonParams;
 
 pub fn module_color(m: Module) -> Rgb {
     match m {
@@ -31,25 +31,25 @@ pub fn module_color(m: Module) -> Rgb {
 }
 
 /// What sits at each place, as the parameters say (duplicates removed).
-fn order(params: &KickforgeParams) -> [Option<Module>; CHAIN_LEN] {
+fn order(params: &KickSurgeonParams) -> [Option<Module>; CHAIN_LEN] {
     params.fx.order()
 }
 
 /// One number for the chain order, so a binding rebuilds the page when it changes.
-fn order_signature(params: &Arc<KickforgeParams>) -> u32 {
+fn order_signature(params: &Arc<KickSurgeonParams>) -> u32 {
     order(params)
         .iter()
         .fold(0, |acc, m| acc * 8 + m.map_or(0, |m| m.index() as u32 + 1))
 }
 
 /// Module switch as a parameter lens target.
-fn power(m: Module) -> impl Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync {
+fn power(m: Module) -> impl Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync {
     move |p| p.fx.module_on(m)
 }
 
 // ---------------------------------------------------------------- chain edits
 
-fn set_place(cx: &mut EventContext, params: &KickforgeParams, place: usize, m: Option<Module>) {
+fn set_place(cx: &mut EventContext, params: &KickSurgeonParams, place: usize, m: Option<Module>) {
     let p: &EnumParam<FxSlot> = params.fx.order_param(place);
     cx.emit(ParamEvent::BeginSetParameter(p).upcast());
     cx.emit(ParamEvent::SetParameter(p, FxSlot::from_module(m)).upcast());
@@ -57,7 +57,11 @@ fn set_place(cx: &mut EventContext, params: &KickforgeParams, place: usize, m: O
 }
 
 /// Writes a new order, touching only the places that change.
-fn write_order(cx: &mut EventContext, params: &KickforgeParams, new: [Option<Module>; CHAIN_LEN]) {
+fn write_order(
+    cx: &mut EventContext,
+    params: &KickSurgeonParams,
+    new: [Option<Module>; CHAIN_LEN],
+) {
     let old = order(params);
     for i in 0..CHAIN_LEN {
         // Also rewrite places whose raw value is a duplicate (shown as empty).
@@ -178,7 +182,7 @@ pub fn add_module(cx: &mut EventContext, data: &mut UiData, m: Module) {
 
 // ---------------------------------------------------------------- layout
 
-pub fn fx_page(cx: &mut Context, params: Arc<KickforgeParams>) {
+pub fn fx_page(cx: &mut Context, params: Arc<KickSurgeonParams>) {
     VStack::new(cx, move |cx| {
         let p = params.clone();
         Binding::new(cx, UiData::params.map(order_signature), move |cx, _| {
@@ -190,7 +194,7 @@ pub fn fx_page(cx: &mut Context, params: Arc<KickforgeParams>) {
     .row_between(Pixels(12.0));
 }
 
-fn chain_bar(cx: &mut Context, params: Arc<KickforgeParams>) {
+fn chain_bar(cx: &mut Context, params: Arc<KickSurgeonParams>) {
     let o = order(&params);
     HStack::new(cx, move |cx| {
         Label::new(cx, "CHAIN").class("meta");
@@ -290,7 +294,7 @@ fn chain_bar(cx: &mut Context, params: Arc<KickforgeParams>) {
 /// Cards per row (two rows hold the seven places).
 const CARDS_PER_ROW: usize = 4;
 
-fn cards(cx: &mut Context, params: Arc<KickforgeParams>) {
+fn cards(cx: &mut Context, params: Arc<KickSurgeonParams>) {
     let o = order(&params);
     VStack::new(cx, move |cx| {
         for row in 0..CHAIN_LEN.div_ceil(CARDS_PER_ROW) {
@@ -331,7 +335,7 @@ fn empty_card(cx: &mut Context, place: usize) {
     drop_target(card, place);
 }
 
-fn card(cx: &mut Context, params: Arc<KickforgeParams>, place: usize, m: Module) {
+fn card(cx: &mut Context, params: Arc<KickSurgeonParams>, place: usize, m: Module) {
     let color = module_color(m);
     let on = on_lens(power(m));
     let card = VStack::new(cx, move |cx| {
@@ -483,7 +487,7 @@ fn mini_button(
         });
 }
 
-fn output_bar(cx: &mut Context, params: Arc<KickforgeParams>) {
+fn output_bar(cx: &mut Context, params: Arc<KickSurgeonParams>) {
     HStack::new(cx, move |cx| {
         VStack::new(cx, |cx| {
             Label::new(

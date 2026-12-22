@@ -1,6 +1,6 @@
 [package]
 name = "kick-render"
-description = "Render Kickforge kicks to WAV without a DAW"
+description = "Render Kick Surgeon kicks to WAV without a DAW"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

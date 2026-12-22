@@ -12,7 +12,7 @@ use super::{enum_segmented, knob, note_name, on_lens, toggle_button, UiData, UiE
 use crate::widgets::lane::timeline_seconds;
 use crate::widgets::theme::{self, Rgb};
 use crate::widgets::{KickView, Lane, Meter, Show};
-use crate::KickforgeParams;
+use crate::KickSurgeonParams;
 
 /// Rows shown before "Show 12 slots" is needed.
 const FEW_ROWS: usize = 6;
@@ -49,7 +49,7 @@ pub fn slot_color(slot: usize) -> Rgb {
 
 /// Which slots hold a sample (one bit per slot), plus the identity of each sample, so the
 /// stack rebuilds when a sample is loaded, replaced or removed (also by a state load).
-fn bank_signature(params: &Arc<KickforgeParams>) -> u64 {
+fn bank_signature(params: &Arc<KickSurgeonParams>) -> u64 {
     let bank = params.samples.read().unwrap_or_else(|e| e.into_inner());
     bank.slots.iter().enumerate().fold(0u64, |h, (i, s)| {
         let id = s.as_ref().map_or(0, |s| Arc::as_ptr(&s.0) as u64);
@@ -57,14 +57,14 @@ fn bank_signature(params: &Arc<KickforgeParams>) -> u64 {
     })
 }
 
-fn sample_name(params: &KickforgeParams, slot: usize) -> Option<(String, String)> {
+fn sample_name(params: &KickSurgeonParams, slot: usize) -> Option<(String, String)> {
     let bank = params.samples.read().unwrap_or_else(|e| e.into_inner());
     bank.slots[slot]
         .as_ref()
         .map(|s| (sample_stem(&s.name), s.name.clone()))
 }
 
-fn used_slots(params: &KickforgeParams) -> Vec<usize> {
+fn used_slots(params: &KickSurgeonParams) -> Vec<usize> {
     let bank = params.samples.read().unwrap_or_else(|e| e.into_inner());
     (0..bank.slots.len())
         .filter(|&i| bank.slots[i].is_some())
@@ -394,7 +394,7 @@ pub fn phase_align(cx: &mut EventContext, data: &mut UiData) {
 
 // ---------------------------------------------------------------- page
 
-pub fn kick_page(cx: &mut Context, params: Arc<KickforgeParams>) {
+pub fn kick_page(cx: &mut Context, params: Arc<KickSurgeonParams>) {
     VStack::new(cx, move |cx| {
         let p = params.clone();
         HStack::new(cx, move |cx| {
@@ -415,7 +415,7 @@ pub fn kick_page(cx: &mut Context, params: Arc<KickforgeParams>) {
     .row_between(Pixels(16.0));
 }
 
-fn stack_panel(cx: &mut Context, params: Arc<KickforgeParams>) {
+fn stack_panel(cx: &mut Context, params: Arc<KickSurgeonParams>) {
     VStack::new(cx, move |cx| {
         // Header.
         HStack::new(cx, |cx| {
@@ -517,7 +517,7 @@ fn time_axis(cx: &mut Context, indent: f32) {
     .child_right(Pixels(10.0));
 }
 
-fn rows(cx: &mut Context, params: Arc<KickforgeParams>, all: bool) {
+fn rows(cx: &mut Context, params: Arc<KickSurgeonParams>, all: bool) {
     VStack::new(cx, move |cx| {
         synth_row(cx, params.clone(), all);
         let used = used_slots(&params);
@@ -555,7 +555,7 @@ fn open_synth(cx: &mut EventContext) {
 }
 
 /// The synth layers, as one row of the stack.
-fn synth_row(cx: &mut Context, params: Arc<KickforgeParams>, compact: bool) {
+fn synth_row(cx: &mut Context, params: Arc<KickSurgeonParams>, compact: bool) {
     let color = theme::TEXT_SOFT;
     HStack::new(cx, move |cx| {
         VStack::new(cx, |cx| {
@@ -613,7 +613,7 @@ fn synth_row(cx: &mut Context, params: Arc<KickforgeParams>, compact: bool) {
     .on_press(open_synth);
 }
 
-fn sample_row(cx: &mut Context, params: Arc<KickforgeParams>, slot: usize, compact: bool) {
+fn sample_row(cx: &mut Context, params: Arc<KickSurgeonParams>, slot: usize, compact: bool) {
     let color = slot_color(slot);
     let (name, file) = sample_name(&params, slot).unwrap_or_default();
     HStack::new(cx, move |cx| {
@@ -738,10 +738,10 @@ fn empty_row(cx: &mut Context, slot: usize) {
 /// M, S, L (lock) and KEY buttons of a row.
 fn row_buttons<M, S, L, K>(cx: &mut Context, mute: M, solo: S, lock: L, key: K)
 where
-    M: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
-    S: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
-    L: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
-    K: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
+    M: Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync + 'static,
+    S: Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync + 'static,
+    L: Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync + 'static,
+    K: Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync + 'static,
 {
     HStack::new(cx, move |cx| {
         toggle_button(cx, "M", "Mute", mute);
@@ -757,7 +757,7 @@ where
 
 // ---------------------------------------------------------------- inspector
 
-fn inspector(cx: &mut Context, params: Arc<KickforgeParams>) {
+fn inspector(cx: &mut Context, params: Arc<KickSurgeonParams>) {
     VStack::new(cx, move |cx| {
         let params = params.clone();
         Binding::new(cx, UiData::selected, move |cx, selected| {
@@ -859,7 +859,7 @@ fn synth_inspector(cx: &mut Context) {
     .row_between(Pixels(12.0));
 }
 
-fn slot_inspector(cx: &mut Context, params: Arc<KickforgeParams>, slot: usize) {
+fn slot_inspector(cx: &mut Context, params: Arc<KickSurgeonParams>, slot: usize) {
     let color = slot_color(slot);
     let (name, file) = sample_name(&params, slot).unwrap_or_default();
     VStack::new(cx, move |cx| {
@@ -955,8 +955,12 @@ fn slot_inspector(cx: &mut Context, params: Arc<KickforgeParams>, slot: usize) {
 
 fn fade_row<T, C>(cx: &mut Context, name: &str, time: T, curve: C)
 where
-    T: Fn(&Arc<KickforgeParams>) -> &FloatParam + Copy + Send + Sync + 'static,
-    C: Fn(&Arc<KickforgeParams>) -> &EnumParam<crate::params::Curve> + Copy + Send + Sync + 'static,
+    T: Fn(&Arc<KickSurgeonParams>) -> &FloatParam + Copy + Send + Sync + 'static,
+    C: Fn(&Arc<KickSurgeonParams>) -> &EnumParam<crate::params::Curve>
+        + Copy
+        + Send
+        + Sync
+        + 'static,
 {
     VStack::new(cx, move |cx| {
         HStack::new(cx, move |cx| {
@@ -976,7 +980,7 @@ where
 /// A labelled on/off switch bound to a boolean parameter.
 fn switch<F>(cx: &mut Context, name: &str, color: Rgb, param: F)
 where
-    F: Fn(&Arc<KickforgeParams>) -> &BoolParam + Copy + Send + Sync + 'static,
+    F: Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync + 'static,
 {
     HStack::new(cx, move |cx| {
         HStack::new(cx, move |cx| {
@@ -1004,7 +1008,7 @@ where
 
 // ---------------------------------------------------------------- summed kick
 
-fn sum_panel(cx: &mut Context, params: Arc<KickforgeParams>) {
+fn sum_panel(cx: &mut Context, params: Arc<KickSurgeonParams>) {
     HStack::new(cx, move |cx| {
         VStack::new(cx, |cx| {
             Label::new(cx, "SUMMED KICK").class("meta");

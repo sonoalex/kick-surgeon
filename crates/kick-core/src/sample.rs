@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn loads_a_wav() {
-        let dir = std::env::temp_dir().join(format!("kickforge-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kick-surgeon-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("kick.wav");
         let spec_sr = 44_100;
@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn rejects_non_audio() {
         let path =
-            std::env::temp_dir().join(format!("kickforge-not-audio-{}.txt", std::process::id()));
+            std::env::temp_dir().join(format!("kick-surgeon-not-audio-{}.txt", std::process::id()));
         std::fs::write(&path, "hello").unwrap();
         assert!(load_sample(&path).is_err());
         std::fs::remove_file(&path).ok();

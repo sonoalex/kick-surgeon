@@ -1,4 +1,4 @@
-//! Kickforge plugin: wraps `kick-core` as a CLAP and VST3 instrument.
+//! Kick Surgeon plugin: wraps `kick-core` as a CLAP and VST3 instrument.
 //!
 //! Render, then play: a render thread turns the parameters into a kick buffer
 //! ([`render_thread`]); the audio thread only plays that buffer with a [`KickVoice`], picking
@@ -29,7 +29,7 @@ mod render_thread;
 mod samples;
 mod widgets;
 
-pub use params::KickforgeParams;
+pub use params::KickSurgeonParams;
 use render_thread::{KickBuffer, RenderStats, RenderThread};
 
 /// How long the FX chain runs on after a hit ends.
@@ -38,8 +38,8 @@ const FX_TAIL_SECONDS: f32 = 0.5;
 /// Tempo of the editor's preview loop.
 pub const LOOP_BPM: f32 = 128.0;
 
-pub struct Kickforge {
-    params: Arc<KickforgeParams>,
+pub struct KickSurgeon {
+    params: Arc<KickSurgeonParams>,
     shared: Arc<Shared>,
     voice: KickVoice,
     fx: FxChain,
@@ -235,10 +235,10 @@ mod preview_tests {
     }
 }
 
-impl Default for Kickforge {
+impl Default for KickSurgeon {
     fn default() -> Self {
         Self {
-            params: Arc::new(KickforgeParams::default()),
+            params: Arc::new(KickSurgeonParams::default()),
             shared: Arc::new(Shared::default()),
             voice: KickVoice::new(44_100.0),
             fx: FxChain::new(44_100.0),
@@ -258,7 +258,7 @@ impl Default for Kickforge {
     }
 }
 
-impl Kickforge {
+impl KickSurgeon {
     /// Starts a hit: fades out the sounding one, switches to the newest render, plays it.
     /// `note` is the MIDI note for key follow; `None` plays at the rendered pitch.
     fn trigger(&mut self, note: Option<u8>, velocity: f32) {
@@ -283,10 +283,10 @@ impl Kickforge {
     }
 }
 
-impl Plugin for Kickforge {
-    const NAME: &'static str = "Kickforge";
-    const VENDOR: &'static str = "Kickforge";
-    const URL: &'static str = "https://github.com/kickforge/kickforge";
+impl Plugin for KickSurgeon {
+    const NAME: &'static str = "Kick Surgeon";
+    const VENDOR: &'static str = "Kick Surgeon";
+    const URL: &'static str = "https://github.com/kicksurgeon/kicksurgeon";
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
@@ -465,8 +465,8 @@ impl Plugin for Kickforge {
     }
 }
 
-impl ClapPlugin for Kickforge {
-    const CLAP_ID: &'static str = "dev.kickforge.kickforge";
+impl ClapPlugin for KickSurgeon {
+    const CLAP_ID: &'static str = "dev.kicksurgeon.kicksurgeon";
     const CLAP_DESCRIPTION: Option<&'static str> = Some("Open-source techno kick builder");
     const CLAP_MANUAL_URL: Option<&'static str> = Some(Self::URL);
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
@@ -478,11 +478,11 @@ impl ClapPlugin for Kickforge {
     ];
 }
 
-impl Vst3Plugin for Kickforge {
-    const VST3_CLASS_ID: [u8; 16] = *b"KickforgeKick001";
+impl Vst3Plugin for KickSurgeon {
+    const VST3_CLASS_ID: [u8; 16] = *b"KickSurgeonKick1";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Instrument, Vst3SubCategory::Drum];
 }
 
-nih_export_clap!(Kickforge);
-nih_export_vst3!(Kickforge);
+nih_export_clap!(KickSurgeon);
+nih_export_vst3!(KickSurgeon);

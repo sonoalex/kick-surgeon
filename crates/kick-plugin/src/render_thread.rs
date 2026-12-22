@@ -148,7 +148,7 @@ impl RenderThread {
         let stop = Arc::new(AtomicBool::new(false));
 
         let handle = std::thread::Builder::new()
-            .name("kickforge-render".into())
+            .name("kick-surgeon-render".into())
             .spawn({
                 let stop = stop.clone();
                 move || {

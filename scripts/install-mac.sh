@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Kickforge and installs it into the user plug-in folders that Ableton Live,
+# Builds Kick Surgeon and installs it into the user plug-in folders that Ableton Live,
 # Bitwig, Reaper etc. scan on macOS.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,7 +10,7 @@ VST3_DIR="$HOME/Library/Audio/Plug-Ins/VST3"
 CLAP_DIR="$HOME/Library/Audio/Plug-Ins/CLAP"
 mkdir -p "$VST3_DIR" "$CLAP_DIR"
 
-for bundle in Kickforge.vst3:"$VST3_DIR" Kickforge.clap:"$CLAP_DIR"; do
+for bundle in "Kick Surgeon.vst3:$VST3_DIR" "Kick Surgeon.clap:$CLAP_DIR"; do
   name="${bundle%%:*}"; dest="${bundle#*:}"
   rm -rf "$dest/$name"
   cp -R "target/bundled/$name" "$dest/"

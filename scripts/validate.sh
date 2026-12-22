@@ -12,7 +12,7 @@ CLAP_EXCLUDE='state-invalid-random|state-reproducibility-(basic|buffered|binary)
 
 status=0
 echo "== clap-validator"
-"$CLAP_VALIDATOR" validate --hide-output --only-failed -x "$CLAP_EXCLUDE" target/bundled/Kickforge.clap || status=1
+"$CLAP_VALIDATOR" validate --hide-output --only-failed -x "$CLAP_EXCLUDE" "target/bundled/Kick Surgeon.clap" || status=1
 echo "== pluginval (VST3, strictness 10)"
-"$PLUGINVAL" --strictness-level 10 --validate-in-process --validate target/bundled/Kickforge.vst3 || status=1
+"$PLUGINVAL" --strictness-level 10 --validate-in-process --validate "target/bundled/Kick Surgeon.vst3" || status=1
 exit $status

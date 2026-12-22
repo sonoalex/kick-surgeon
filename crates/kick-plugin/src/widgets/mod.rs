@@ -1,4 +1,4 @@
-//! Custom widgets for the Kickforge editor.
+//! Custom widgets for the Kick Surgeon editor.
 
 pub mod draw;
 pub mod fader;

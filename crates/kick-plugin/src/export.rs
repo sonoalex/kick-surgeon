@@ -11,13 +11,13 @@
 use kick_core::{apply_fx_aligned, render_kick, FxSettings, KickPatch, StereoKick};
 use std::path::{Path, PathBuf};
 
-use crate::KickforgeParams;
+use crate::KickSurgeonParams;
 
 /// Sample rate used when the plugin has not been initialised yet.
 pub const FALLBACK_RATE: f32 = 48_000.0;
 
 /// The kick as one hit sounds, at `sample_rate`.
-pub fn render(params: &KickforgeParams, sample_rate: f32) -> StereoKick {
+pub fn render(params: &KickSurgeonParams, sample_rate: f32) -> StereoKick {
     render_with(
         &params.patch(),
         &params.fx.settings(),
@@ -136,7 +136,7 @@ pub fn write_wav(path: &Path, kick: &StereoKick, sample_rate: u32) -> Result<Wri
 
 /// Renders the kick into the Exports folder (for drag-out). An identical file is reused.
 pub fn to_exports(
-    params: &KickforgeParams,
+    params: &KickSurgeonParams,
     preset: &str,
     sample_rate: f32,
 ) -> Result<Written, String> {
@@ -197,7 +197,7 @@ mod tests {
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("kickforge-export-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("kick-surgeon-export-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
     }

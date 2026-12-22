@@ -1,4 +1,4 @@
-//! Kickforge sound engine.
+//! Kick Surgeon sound engine.
 //!
 //! Architecture: the kick is rendered to a stereo buffer ([`render_kick_into`]) off the
 //! audio thread, then played back by a [`KickVoice`].

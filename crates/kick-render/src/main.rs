@@ -1,4 +1,4 @@
-//! Renders Kickforge kicks to a WAV file, no DAW needed.
+//! Renders Kick Surgeon kicks to a WAV file, no DAW needed.
 //!
 //! ```sh
 //! cargo run -p kick-render --release -- --out kick.wav                 # one hit
@@ -15,7 +15,7 @@ use kick_core::{
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-kick-render: render Kickforge kicks to WAV
+kick-render: render Kick Surgeon kicks to WAV
 
 Options:
   --out <file>       output WAV (default: kick.wav)

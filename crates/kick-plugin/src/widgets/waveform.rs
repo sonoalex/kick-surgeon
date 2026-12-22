@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::theme::{self, Rgb};
-use crate::{export, KickforgeParams, Shared};
+use crate::{export, KickSurgeonParams, Shared};
 
 /// Sample rate of the waveform and envelope renders. Plenty for drawing, cheap to compute.
 const PREVIEW_SR: f32 = 16_000.0;
@@ -186,7 +186,7 @@ fn audible_layers<'a>(
 }
 
 pub struct Waveform {
-    params: Arc<KickforgeParams>,
+    params: Arc<KickSurgeonParams>,
     shared: Arc<Shared>,
     mode: DisplayMode,
     live: RefCell<Live>,
@@ -199,7 +199,7 @@ pub struct Waveform {
 impl Waveform {
     pub fn new(
         cx: &mut Context,
-        params: Arc<KickforgeParams>,
+        params: Arc<KickSurgeonParams>,
         shared: Arc<Shared>,
         mode: DisplayMode,
         on_click: impl Fn(&mut EventContext) + 'static,
