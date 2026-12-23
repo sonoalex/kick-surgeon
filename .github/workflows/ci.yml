@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-15-intel
           - os: windows-latest
           - os: ubuntu-22.04
     runs-on: ${{ matrix.os }}
@@ -37,7 +37,7 @@ jobs:
       - name: clap-validator
         if: runner.os == 'macOS'
         run: |
-          curl -sSL -o cv.zip https://github.com/free-audio/clap-validator/releases/download/0.4.1/clap-validator-0.4.1-127-g152b982-macos-15-aarch64.zip
+          curl -sSL -o cv.zip https://github.com/free-audio/clap-validator/releases/download/0.4.1/clap-validator-0.4.1-127-g152b982-macos-15-x86_64.zip
           unzip -q cv.zip && tar xzf clap-validator-*.tar.gz
           ./clap-validator validate --hide-output -x 'state-invalid-random|state-reproducibility-(basic|buffered|binary)' "target/bundled/Kick Surgeon.clap"
 
@@ -46,7 +46,9 @@ jobs:
         run: |
           curl -sSL -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
           unzip -q pv.zip
-          pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process --validate "target/bundled/Kick Surgeon.vst3"
+          # Hosted macOS runners have no GPU, so the editor's OpenGL context can't be created.
+          # The editor test runs locally (scripts/validate.sh) instead.
+          pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process --skip-gui-tests --validate "target/bundled/Kick Surgeon.vst3"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -59,7 +61,7 @@ jobs:
   release-macos:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     permissions:
       contents: write
