@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/kick-core", "crates/kick-plugin", "crates/kick-render", "xtask"]
 
 [workspace.package]
-version = "0.9.0-beta.1"
+version = "0.9.0-beta.2"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Kick Surgeon contributors"]
