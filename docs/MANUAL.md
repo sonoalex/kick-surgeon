@@ -5,6 +5,7 @@ The full reference. For installing and a first kick, see the [README](../README.
 - [How it works](#how-it-works)
 - [The window](#the-window)
 - [1 · Synth](#1--synth-click-body-rumble)
+- [Kick clone](#kick-clone)
 - [2 · Layers](#2--layers-synth--up-to-12-samples)
 - [3 · FX](#3--fx-effects-on-the-summed-kick)
 - [Presets, A/B, Randomise and Chaos](#presets-ab-randomise-and-chaos)
@@ -49,11 +50,37 @@ Three synth layers and a bus:
 - **Body**: the pitched kick: a sine or triangle sweeping from **Start Pitch** to **End
   Pitch**, with sweep time, curve, decay and drive. **Key track** makes the synth follow the
   played note (the root is End Pitch).
+  The **Note** row shows the kick's note (End Pitch as a note and cents, e.g. F1 +3¢): ◀ ▶
+  move it a semitone and land on the note (Shift: one cent), and **Snap** keeps it on the
+  nearest semitone whatever the End knob says. In the host you can type the pitch as a note
+  (`F1`, `A#0 +20`, `Gb1 -15c`) or in hertz.
 - **Rumble**: a reverb tail fed by the body (Room, Hall or Plate), driven, low-passed and
   ducked under the body: the techno rumble.
 - **To Kick**: level, tilt EQ, low cut and width of the summed synth layers.
 
 The **layer mix** has a fader, mute and solo for each layer and the output meter.
+
+## Kick clone
+
+**Clone…** (Synth tab, above the display) asks for a kick (WAV, FLAC or MP3) and sets the
+synth to sound like it. It takes a couple of seconds:
+
+1. The file is cut to the hit (from its onset, up to 1.2 s) and summed to mono.
+2. A first guess comes from analysis: the pitch track gives the start and end pitch and the
+   sweep, the level envelope gives the decay.
+3. A search renders the synth and compares it with the reference (spectra over time, pitch
+   curve, level envelope), adjusting body, click and rumble until it gets as close as it can.
+
+The status bar shows how close it got (**match**, in %). The clone sets the Body, Click and
+Rumble panels (rumble off if the reference has no tail), puts To Kick back to neutral and
+bypasses the FX chain, since the reference already has its own processing. Samples stay as
+they are. **Undo** brings back the kick from before.
+
+The synth cannot copy everything: a sampled top, a layered transient or heavy processing
+lower the match. With **+ Attack** on, the reference's own attack (its first few tens of
+milliseconds, with the lows cut and a short fade) also goes into a free sample slot and the
+synth click goes off: the synth carries the body, the real attack sits on top. Try **Phase
+align** on that slot if the low end thins out.
 
 ## 2 · Layers: synth + up to 12 samples
 
@@ -97,7 +124,10 @@ Seven modules, each with an on/off switch, a curve of what it does and four knob
 | Clipper | Ceiling, Knee, Oversample (1x–8x), Gain | Waveform before and after |
 | Limiter | Gain, Ceiling, Lookahead (0–3 ms), Release | Input/output level |
 
-The chain bar shows the order; click a module there to bypass it. Drag a chip, or a card by
+The chain bar shows the order; click a module there to bypass it. **Oversampling** on the
+chain bar sets Drive and Clipper (the modules that distort) to one factor together (1x, 2x,
+4x or 8x), or leaves each to its own (**Per module**): more means less aliasing and more CPU.
+While it is set, the modules' own oversampling controls are dimmed. Drag a chip, or a card by
 its title bar, onto another chip or card to move it to that place; on each card, ‹ › also move
 it earlier or later, and × takes it out (its settings stay); **+ Add module** puts it back at
 the end. The Limiter is a stereo-linked look-ahead peak limiter: its output never passes the
@@ -220,6 +250,7 @@ Key Follow, FX, Velocity and Output act immediately. Each layer also has On, Mut
 | | Drive | 0–100 % | Tanh saturation |
 | | Level | −40 to +6 dB | Body fader |
 | | Key track | on/off | The synth layers follow the played note (root = End Pitch) |
+| | Tune Snap | on/off | Keep End Pitch on the nearest semitone |
 | Rumble | Space | Room / Hall / Plate | Reverb character |
 | | Send | 0–100 % | How much body feeds the reverb |
 | | Decay | 0.2–6 s | Reverb time |
@@ -245,6 +276,7 @@ Key Follow, FX, Velocity and Output act immediately. Each layer also has On, Mut
 | | Drive, Width | 0–100 %, Mono–200 % | Saturation and stereo width |
 | | Mute, Solo, Key Follow, Lock | on/off | Row buttons |
 | FX | FX (Before/After) | on/off | The whole chain |
+| | Oversampling | Per module, 1x–8x | One factor for Drive and Clipper, or each its own |
 | | Place 1–7 | Empty or a module | Chain order |
 | | Drive: Drive, Tone, Mix, Out, Oversample | 0–100 %, 200 Hz–20 kHz, 0–100 %, ±12 dB, 1x–8x | Saturation |
 | | EQ: Low, Low-mid, Freq, High | ±12 dB, ±12 dB, 100 Hz–2 kHz, ±12 dB | Shelves and a bell |
@@ -264,5 +296,6 @@ cargo run -p kick-render --release -- --start 300 --end 50 --sweep 40 --decay 40
 cargo run -p kick-render --release -- --no-rumble --click-level -12 --out dry.wav
 cargo run -p kick-render --release -- --sample punch.wav --sample sub.wav --auto-gain --out stack.wav
 cargo run -p kick-render --release -- --fx-drive 0.5 --fx-glue -20 --fx-clip 6 --fx-limit 3 --out hot.wav
+cargo run -p kick-render --release -- --clone reference.wav --out clone.wav    # prints the fit
 cargo run -p kick-render --release -- --help
 ```

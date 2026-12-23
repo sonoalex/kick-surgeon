@@ -29,6 +29,7 @@ Options:
   --rumble-level <db> rumble layer level (default: -9.5)
   --rumble-send <0..1> rumble send (default: 0.42)
   --rumble-decay <s> rumble reverb time (default: 1.8)
+  --clone <file>     set the synth to sound like this kick (WAV/FLAC/MP3); prints the result
   --sample <file>    add a WAV/FLAC/MP3 to the stack at 0 ms (repeat for more, up to 12)
   --auto-gain        normalise the kick's peak to -1 dBFS
   --fx-drive <0..1>  FX tab: Drive module on, with this amount
@@ -117,6 +118,43 @@ fn parse() -> Result<Options, String> {
             "--fx-limit" => {
                 o.fx.limit.on = true;
                 o.fx.limit.gain_db = num()?;
+            }
+            "--clone" => {
+                let reference = load_sample(std::path::Path::new(&value))?;
+                let started = std::time::Instant::now();
+                let evals = std::env::var("KS_CLONE_EVALS")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(kick_core::fit::DEFAULT_EVALS);
+                let c = kick_core::fit::clone_kick_with(&reference, evals)?;
+                c.apply_to(&mut o.patch);
+                let b = &c.body;
+                println!(
+                    "Cloned {value} in {:.2} s: match {:.0} %\n  body: {:?} {:.0} -> {:.1} Hz, sweep {:.1} ms, curve {:.2}, decay {:.0} ms, drive {:.2}\n  click: {:.1} dB, tone {:.0} Hz, decay {:.1} ms, HP {:.0} Hz, offset {:+.1} ms",
+                    started.elapsed().as_secs_f32(),
+                    c.score * 100.0,
+                    b.wave,
+                    b.start_hz,
+                    b.end_hz,
+                    b.sweep_s * 1000.0,
+                    b.curve,
+                    b.decay_s * 1000.0,
+                    b.drive,
+                    20.0 * c.click_level.log10(),
+                    c.click.tone_hz,
+                    c.click.decay_s * 1000.0,
+                    c.click.hp_hz,
+                    c.click.offset_s * 1000.0,
+                );
+                match c.rumble_level {
+                    Some(g) => println!(
+                        "  rumble: {:.1} dB, decay {:.2} s, low-pass {:.0} Hz",
+                        20.0 * g.log10(),
+                        c.rumble.decay_s,
+                        c.rumble.lowpass_hz
+                    ),
+                    None => println!("  rumble: off"),
+                }
             }
             "--sample" => {
                 let slot = o.patch.used_slots();

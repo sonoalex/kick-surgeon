@@ -62,7 +62,8 @@ free, open source, and the kick you hear is **bit for bit** the kick you export.
 ### 🎛️ Synth kick
 **Click** (noise or blip), **Body** (pitch-swept sine or triangle, with drive) and
 **Rumble** (a ducked, driven reverb tail in Room, Hall or Plate), summed by a **To Kick** bus
-with tilt, low cut and width. Key tracking follows the note you play.
+with tilt, low cut and width. Key tracking follows the note you play; the **Note** row tunes
+the kick by semitone or cent, and **Snap** keeps it on the note.
 
 </td>
 <td width="50%" valign="top">
@@ -79,8 +80,8 @@ the samples up with the synth; **Auto gain** sets the peak to −1 dBFS.
 
 ### 🔗 FX chain, any order
 Drive, EQ, Transient, Filter, Glue, Clipper and a look-ahead Limiter, each with its own
-curve. Drive and Clipper oversample up to 8x. Latency is reported to the host, so the kick
-stays on the grid.
+curve. Drive and Clipper oversample up to 8x, each on its own or all at once. Latency is
+reported to the host, so the kick stays on the grid.
 
 </td>
 <td valign="top">
@@ -122,6 +123,17 @@ the output.
 ### 💾 Projects that travel
 Samples are saved **inside your project**, so it reopens with them even if the files moved.
 Parameter IDs are frozen since the beta, so your projects keep loading.
+
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top">
+
+### 🧬 Kick clone
+Pick any kick and **Clone…** sets the synth to sound like it: it reads the pitch drop and
+decay, then fine-tunes body, click and rumble by ear (rendering and comparing) in a couple of
+seconds, and tells you how close it got. **+ Attack** layers the reference's real attack on
+top as a sample.
 
 </td>
 </tr>
@@ -174,8 +186,11 @@ It is an instrument: put it on a MIDI track and play any note. Every note restar
 
 ### Windows and Linux
 
-They build and pass the tests in CI, but nobody has tried them in a DAW yet.
-[Build from source](#build-from-source) and tell us how it goes.
+**Windows:** from the next release, `Kick-Surgeon-<version>-Windows-Setup.exe` installs the
+VST3, the CLAP and the app (each optional). It is not signed yet: if SmartScreen warns, choose
+*More info* → *Run anyway*. Nobody has tried it in a DAW yet: tell us how it goes.
+
+**Linux:** builds and passes the tests in CI; [build from source](#build-from-source).
 
 ## Your first kick in a minute
 
@@ -243,6 +258,10 @@ Your files live in `~/Library/Application Support/Kick Surgeon/` (macOS),
 - [ ] Sample stretch, per-layer rows in the Layers tab
 - [ ] FX chain presets and per-module presets
 - [ ] Notarised macOS builds
+- [x] Kick clone: rebuild a reference kick with the synth (+ its real attack as a sample)
+- [x] One oversampling setting for the whole FX chain
+- [x] Finer tuning: the kick's note with cents, semitone/cent steps, Snap, typed notes
+- [ ] Windows installer (built in CI, not tried on a PC yet)
 
 Details in [PLAN.md](PLAN.md).
 

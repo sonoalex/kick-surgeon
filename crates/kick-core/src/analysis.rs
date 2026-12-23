@@ -6,8 +6,24 @@ const MAX_FFT: usize = 1 << 17;
 
 /// In-place radix-2 complex FFT. `re.len()` must be a power of two equal to `im.len()`.
 pub fn fft(re: &mut [f32], im: &mut [f32]) {
+    fft_with(re, im, &twiddles(re.len()));
+}
+
+/// The twiddle factors [`fft_with`] needs for size `n`: worth keeping when running many FFTs
+/// of one size.
+pub fn twiddles(n: usize) -> Vec<(f32, f32)> {
+    (0..n / 2)
+        .map(|k| {
+            let a = -2.0 * std::f64::consts::PI * k as f64 / n as f64;
+            (a.cos() as f32, a.sin() as f32)
+        })
+        .collect()
+}
+
+/// [`fft`] with precomputed [`twiddles`] for this size.
+pub fn fft_with(re: &mut [f32], im: &mut [f32], twiddles: &[(f32, f32)]) {
     let n = re.len();
-    assert!(n.is_power_of_two() && im.len() == n);
+    assert!(n.is_power_of_two() && im.len() == n && twiddles.len() == n / 2);
     // Bit-reversal permutation.
     let bits = n.trailing_zeros();
     for i in 0..n {
@@ -17,13 +33,7 @@ pub fn fft(re: &mut [f32], im: &mut [f32]) {
             im.swap(i, j);
         }
     }
-    // Twiddles for the largest stage; stage `len` uses every `n / len`-th one.
-    let twiddles: Vec<(f32, f32)> = (0..n / 2)
-        .map(|k| {
-            let a = -2.0 * std::f64::consts::PI * k as f64 / n as f64;
-            (a.cos() as f32, a.sin() as f32)
-        })
-        .collect();
+    // Stage `len` uses every `n / len`-th twiddle.
     let mut len = 2;
     while len <= n {
         let stride = n / len;

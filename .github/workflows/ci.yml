@@ -55,16 +55,32 @@ jobs:
           name: kick-surgeon-${{ matrix.os }}
           path: target/bundled/
 
-  # A version tag (v0.9.0-beta.1...) builds the universal macOS zip and publishes the GitHub
-  # Release with it. Notes come from docs/releases/<tag>.md (GitHub's generated notes if
-  # missing); a tag with a "-" (beta, rc) is marked as a pre-release.
+      # The Windows installer, on every push so it never breaks unnoticed; a tag publishes it.
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if [ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
+            choco install innosetup --no-progress -y
+          fi
+          ./scripts/release-windows.sh
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: kick-surgeon-release-windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/*.sha256
+
+  # A version tag (v0.9.0-beta.1...) builds the universal macOS zip; `publish` then makes the
+  # GitHub Release with it and the Windows installer. Notes come from docs/releases/<tag>.md
+  # (GitHub's generated notes if missing); a tag with a "-" (beta, rc) is a pre-release.
   release-macos:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: macos-15-intel
     timeout-minutes: 60
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Tag matches the version in Cargo.toml
@@ -85,12 +101,29 @@ jobs:
           path: |
             dist/*.zip
             dist/*.sha256
+
+  # Publishes the GitHub Release with the macOS zip and the Windows installer and zip.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, release-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kick-surgeon-release-*
+          path: dist
+          merge-multiple: true
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          files=(dist/*.zip dist/*.sha256)
+          shopt -s nullglob
+          files=(dist/*.zip dist/*.exe dist/*.sha256)
+          ls -l "${files[@]}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             # Already created (by hand or a re-run): replace the files, keep the text.
             gh release upload "$TAG" "${files[@]}" --clobber

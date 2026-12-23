@@ -392,6 +392,36 @@ button.audition.on label {
     width: 1s;
 }
 
+/* ---------- body: the kick's note */
+.root .tune-row {
+    background-color: #28282c;
+    child-space: 3px;
+    col-between: 4px;
+}
+
+.root .tune-label {
+    width: auto;
+    font-size: 11;
+    color: #8a8a92;
+    child-left: 10px;
+    child-right: 4px;
+    child-top: 1s;
+    child-bottom: 1s;
+    height: 26px;
+}
+
+.root .tune-note {
+    width: 1s;
+    height: 26px;
+    font-size: 13;
+    font-weight: 500;
+    child-space: 1s;
+}
+
+.root .seg.tune-step {
+    width: 34px;
+}
+
 /* ---------- kick tab */
 
 .root .strong {
@@ -737,6 +767,28 @@ param-slider.fade-slider label {
 .root .os-chip:hover {
     background-color: #3a3a40;
     color: #ededed;
+}
+
+/* The chain bar's oversampling: one factor for all distorting modules. */
+.root .quality-chip {
+    height: 26px;
+    border-radius: 13px;
+    font-size: 11;
+    child-left: 12px;
+    child-right: 12px;
+    top: 1s;
+    bottom: 1s;
+}
+
+.root .quality-chip.on {
+    background-color: #395fff;
+    color: #ffffff;
+}
+
+/* A module's own oversampling while the chain bar sets it. */
+.root .os-chip.overridden,
+.root .overridden {
+    opacity: 0.4;
 }
 
 /* ---------- presets */
@@ -1088,4 +1140,9 @@ button.tab label {
 .click hstack,
 .click vstack {
     pointer-events: none;
+}
+
+/* ---------- synth tab: kick clone */
+.root .clone-button.busy {
+    color: #f9c433;
 }

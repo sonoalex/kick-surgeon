@@ -20,6 +20,7 @@ use std::sync::{Arc, RwLock};
 use crate::editor;
 use crate::fx_params::FxParams;
 use crate::samples::SampleBank;
+use crate::tuning;
 
 /// Fade shape, as shown in the inspector.
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
@@ -237,6 +238,9 @@ pub struct KickSurgeonParams {
     pub start_hz: FloatParam,
     #[id = "body_end"]
     pub end_hz: FloatParam,
+    /// Keep the body's end pitch (the kick's note) on the nearest semitone.
+    #[id = "tune_snap"]
+    pub tune_snap: BoolParam,
     #[id = "body_sweep"]
     pub sweep_ms: FloatParam,
     #[id = "body_curve"]
@@ -341,6 +345,16 @@ pub struct KickSurgeonParams {
 }
 
 impl KickSurgeonParams {
+    /// The body's end pitch as heard: on the nearest semitone when Tune Snap is on.
+    pub fn tuned_end_hz(&self) -> f32 {
+        let hz = self.end_hz.value();
+        if self.tune_snap.value() {
+            tuning::snapped(hz)
+        } else {
+            hz
+        }
+    }
+
     /// The current render parameters. Safe to call from any thread.
     pub fn patch(&self) -> KickPatch {
         KickPatch {
@@ -350,7 +364,7 @@ impl KickSurgeonParams {
                     BodyWave::Triangle => Wave::Triangle,
                 },
                 start_hz: self.start_hz.value(),
-                end_hz: self.end_hz.value(),
+                end_hz: self.tuned_end_hz(),
                 sweep_s: self.sweep_ms.value() * 0.001,
                 curve: self.curve.value(),
                 decay_s: self.decay_ms.value() * 0.001,
@@ -516,6 +530,14 @@ fn gain_range(min_db: f32, max_db: f32) -> FloatRange {
     }
 }
 
+/// A pitch in hertz that also takes a typed note ("F1", "A#0 +20").
+fn pitch(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
+    FloatParam::new(name, default, hz_range(min, max))
+        .with_unit(" Hz")
+        .with_value_to_string(formatters::v2s_f32_rounded(1))
+        .with_string_to_value(Arc::new(tuning::parse))
+}
+
 pub(crate) fn hz(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, hz_range(min, max))
         .with_unit(" Hz")
@@ -556,12 +578,9 @@ impl Default for KickSurgeonParams {
         let db = kick_core::gain_to_db;
         Self {
             body_wave: EnumParam::new("Body Wave", BodyWave::Sine),
-            start_hz: FloatParam::new("Start Pitch", d.start_hz, hz_range(40.0, 2000.0))
-                .with_unit(" Hz")
-                .with_value_to_string(formatters::v2s_f32_rounded(1)),
-            end_hz: FloatParam::new("End Pitch", d.end_hz, hz_range(20.0, 200.0))
-                .with_unit(" Hz")
-                .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            start_hz: pitch("Start Pitch", d.start_hz, 40.0, 2000.0),
+            end_hz: pitch("End Pitch", d.end_hz, 20.0, 200.0),
+            tune_snap: BoolParam::new("Tune Snap", false),
             sweep_ms: FloatParam::new("Sweep", d.sweep_s * 1000.0, ms_range(1.0, 300.0))
                 .with_unit(" ms")
                 .with_value_to_string(formatters::v2s_f32_rounded(1)),

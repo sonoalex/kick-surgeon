@@ -360,6 +360,11 @@ impl Parts<'_> {
     }
 }
 
+/// The synth layers (after To Kick), only the first `len` samples: for the clone's search.
+pub(crate) fn render_synth_head(patch: &KickPatch, sample_rate: f32, len: usize) -> StereoKick {
+    render_synth(patch, sample_rate, len, None)
+}
+
 /// Renders the synth layers (after To Kick) into a stereo buffer of `len` samples.
 fn render_synth(
     patch: &KickPatch,

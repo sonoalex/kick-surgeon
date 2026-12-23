@@ -226,6 +226,22 @@ and zips it into `dist/` (CI does the same on a `v*` tag). Left for the beta: a 
 save/reopen pass in Live, Bitwig and Reaper (6.2), the CLAP
 state fixes, a GitHub repository and release.
 
+**Backlog (from beta feedback).**
+- [ ] Windows installer: Inno Setup script (`installer/windows/kick-surgeon.iss`) and
+  `scripts/release-windows.sh` (VST3 and CLAP in Common Files, the app in Program Files, each
+  optional, uninstaller); CI builds it on every push and a tag publishes it. Left: trying it
+  on a PC.
+- [x] Kick clone (`kick_core::fit`, Synth tab "Clone…", `kick-render --clone`): onset cut,
+  first guess from the pitch track and level envelope, then pattern search with paired moves
+  and restarts over 14 parameters (body, click, rumble), comparing coarse and fine
+  spectrograms, pitch curve and envelope. About 3 s for 1,200 renders. On kicks the synth
+  made: 82–89 % match (end pitch and decay exact, rumble level within 0.5 dB); on processed
+  or layered kicks 45–67 %, where "+ Attack" layers the reference's own attack.
+- [x] FX oversampling for the whole chain (`fx_os_all`: Per module or 1x–8x, for Drive and
+  Clipper, the modules that distort).
+- [x] Finer tuning: Note row (note + cents, ◀ ▶ semitone, Shift cent), Tune Snap
+  (`tune_snap`), End/Start Pitch take typed notes.
+
 **M6: export and AU.** Done: **Drag kick to DAW** on macOS (`NSDraggingSource` on the view
 under the mouse; the file goes to `Exports/` named by preset and a hash of the audio),
 "Export…" and "Reveal", and FX latency compensation in the export (the transient is on

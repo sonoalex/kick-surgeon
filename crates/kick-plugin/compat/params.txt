@@ -59,6 +59,7 @@ fx_order_4 enum Empty | Drive | EQ | Transient | Filter | Glue | Clipper | Limit
 fx_order_5 enum Empty | Drive | EQ | Transient | Filter | Glue | Clipper | Limiter
 fx_order_6 enum Empty | Drive | EQ | Transient | Filter | Glue | Clipper | Limiter
 fx_order_7 enum Empty | Drive | EQ | Transient | Filter | Glue | Clipper | Limiter
+fx_os_all enum Per module | 1x | 2x | 4x | 8x
 fx_tr_attack float
 fx_tr_mix float
 fx_tr_on bool
@@ -290,4 +291,5 @@ tokick_mode enum As 1 layer | Per layer
 tokick_on bool
 tokick_tilt float
 tokick_width float
+tune_snap bool
 velocity_sens float

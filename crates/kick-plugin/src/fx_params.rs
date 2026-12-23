@@ -100,11 +100,53 @@ impl Oversample {
     }
 }
 
+/// One oversampling factor for every module that distorts (Drive and Clipper), or each its own.
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FxQuality {
+    #[name = "Per module"]
+    PerModule,
+    #[name = "1x"]
+    X1,
+    #[name = "2x"]
+    X2,
+    #[name = "4x"]
+    X4,
+    #[name = "8x"]
+    X8,
+}
+
+impl FxQuality {
+    /// The factor that replaces the modules' own, if any.
+    pub fn factor(self) -> Option<u8> {
+        match self {
+            FxQuality::PerModule => None,
+            FxQuality::X1 => Some(1),
+            FxQuality::X2 => Some(2),
+            FxQuality::X4 => Some(4),
+            FxQuality::X8 => Some(8),
+        }
+    }
+
+    /// Per module, 1x, 2x, 4x, 8x, Per module... (the chain bar's chip).
+    pub fn next(self) -> Self {
+        match self {
+            FxQuality::PerModule => FxQuality::X1,
+            FxQuality::X1 => FxQuality::X2,
+            FxQuality::X2 => FxQuality::X4,
+            FxQuality::X4 => FxQuality::X8,
+            FxQuality::X8 => FxQuality::PerModule,
+        }
+    }
+}
+
 #[derive(Params)]
 pub struct FxParams {
     /// The whole chain: off is the output view's "Before".
     #[id = "fx_on"]
     pub on: BoolParam,
+    /// Oversampling for all distorting modules at once (or Per module).
+    #[id = "fx_os_all"]
+    pub quality: EnumParam<FxQuality>,
     /// What runs at each place of the chain, in order. IDs `fx_order_1` to `fx_order_7`.
     #[id = "fx_order_1"]
     pub order_1: EnumParam<FxSlot>,
@@ -220,6 +262,7 @@ impl Default for FxParams {
         };
         Self {
             on: BoolParam::new("FX", d.on),
+            quality: EnumParam::new("FX Oversampling", FxQuality::PerModule),
             order_1: order(0),
             order_2: order(1),
             order_3: order(2),
@@ -377,6 +420,22 @@ impl FxParams {
         }
     }
 
+    /// The Drive module's oversampling: the chain's if set, else its own.
+    pub fn drive_factor(&self) -> u8 {
+        self.quality
+            .value()
+            .factor()
+            .unwrap_or(self.drive_oversample.value().factor())
+    }
+
+    /// The Clipper's oversampling: the chain's if set, else its own.
+    pub fn clip_factor(&self) -> u8 {
+        self.quality
+            .value()
+            .factor()
+            .unwrap_or(self.clip_oversample.value().factor())
+    }
+
     /// The current settings. Plain values only: safe on the audio thread.
     pub fn settings(&self) -> FxSettings {
         FxSettings {
@@ -388,7 +447,7 @@ impl FxParams {
                 tone_hz: self.drive_tone.value(),
                 mix: self.drive_mix.value(),
                 out_db: self.drive_out.value(),
-                oversample: self.drive_oversample.value().factor(),
+                oversample: self.drive_factor(),
             },
             eq: EqFx {
                 on: self.eq_on.value(),
@@ -422,7 +481,7 @@ impl FxParams {
                 on: self.clip_on.value(),
                 ceiling_db: self.clip_ceiling.value(),
                 knee: self.clip_knee.value(),
-                oversample: self.clip_oversample.value().factor(),
+                oversample: self.clip_factor(),
                 gain_db: self.clip_gain.value(),
             },
             limit: LimitFx {
@@ -461,6 +520,26 @@ mod tests {
         let d = Some(Module::Drive);
         let order = first_places([d, None, d, Some(Module::Eq), None, None, d]);
         assert_eq!(order, [d, None, None, Some(Module::Eq), None, None, None]);
+    }
+
+    #[test]
+    fn chain_oversampling_overrides_the_modules() {
+        let p = FxParams::default();
+        let own = (p.drive_factor(), p.clip_factor());
+        assert_eq!(
+            own,
+            (
+                p.drive_oversample.value().factor(),
+                p.clip_oversample.value().factor()
+            )
+        );
+        let mut q = FxQuality::PerModule;
+        let mut seen = vec![q.factor()];
+        for _ in 0..5 {
+            q = q.next();
+            seen.push(q.factor());
+        }
+        assert_eq!(seen, [None, Some(1), Some(2), Some(4), Some(8), None]);
     }
 
     #[test]

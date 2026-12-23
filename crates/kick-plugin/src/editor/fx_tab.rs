@@ -5,14 +5,14 @@
 //! module takes that place), or with the card's ‹ › buttons.
 
 use kick_core::{Module, CHAIN_LEN};
-use nih_plug::prelude::{BoolParam, EnumParam};
+use nih_plug::prelude::{BoolParam, EnumParam, Param};
 use nih_plug_vizia::vizia::prelude::*;
 use nih_plug_vizia::widgets::param_base::ParamWidgetBase;
 use nih_plug_vizia::widgets::ParamEvent;
 use std::sync::Arc;
 
 use super::{flip, knob, on_lens, UiData, UiEvent};
-use crate::fx_params::{FxSlot, Oversample};
+use crate::fx_params::{FxQuality, FxSlot, Oversample};
 use crate::widgets::fx_views::{output_summary, FxCurve, FxOutput};
 use crate::widgets::theme::{self, Rgb};
 use crate::widgets::Meter;
@@ -144,6 +144,20 @@ pub fn drop_module(cx: &mut EventContext, data: &mut UiData, place: usize) {
     }
 }
 
+/// Steps the chain's oversampling: Per module, 1x, 2x, 4x, 8x, Per module...
+pub fn cycle_quality(cx: &mut EventContext, data: &UiData) {
+    let p = &data.params.fx.quality;
+    let next: FxQuality = p.value().next();
+    cx.emit(ParamEvent::BeginSetParameter(p).upcast());
+    cx.emit(ParamEvent::SetParameter(p, next).upcast());
+    cx.emit(ParamEvent::EndSetParameter(p).upcast());
+}
+
+/// The chain sets the oversampling: the modules' own settings are not used.
+fn chain_sets_oversampling(p: &Arc<KickSurgeonParams>) -> bool {
+    p.fx.quality.value().factor().is_some()
+}
+
 /// Steps the Drive module's oversampling: 1x, 2x, 4x, 8x, 1x...
 pub fn cycle_drive_oversample(cx: &mut EventContext, data: &UiData) {
     let p = &data.params.fx.drive_oversample;
@@ -264,6 +278,26 @@ fn chain_bar(cx: &mut Context, params: Arc<KickSurgeonParams>) {
                 }
             });
 
+        Label::new(
+            cx,
+            ParamWidgetBase::make_lens(
+                UiData::params,
+                |p| &p.fx.quality,
+                |p| format!("Oversampling · {}", p.normalized_value_to_string(p.unmodulated_normalized_value(), false)),
+            ),
+        )
+        .class("os-chip")
+        .class("quality-chip")
+        .toggle_class("on", UiData::params.map(chain_sets_oversampling))
+        .cursor(CursorIcon::Hand)
+        .on_press(|cx| cx.emit(UiEvent::FxCycleQuality))
+        .tooltip(|cx| {
+            Label::new(
+                cx,
+                "Oversampling for Drive and Clipper together, or each its own (Per module). More: less aliasing, more CPU · click to change",
+            );
+        });
+
         HStack::new(cx, |cx| {
             HStack::new(cx, |cx| {
                 Element::new(cx).class("power-knob").background_color(
@@ -362,19 +396,26 @@ fn card(cx: &mut Context, params: Arc<KickSurgeonParams>, place: usize, m: Modul
             if m == Module::Drive {
                 Label::new(
                     cx,
-                    ParamWidgetBase::make_lens(
-                        UiData::params,
-                        |p| &p.fx.drive_oversample,
-                        |p| format!("{}x", p.value().factor()),
-                    ),
+                    UiData::params.map(|p| format!("{}x", p.fx.drive_factor())),
                 )
                 .class("os-chip")
+                .toggle_class("overridden", UiData::params.map(chain_sets_oversampling))
                 .cursor(CursorIcon::Hand)
-                .on_press(|cx| cx.emit(UiEvent::FxCycleDriveOversample))
+                .on_press(|cx| {
+                    if !chain_sets_oversampling(&UiData::params.get(cx)) {
+                        cx.emit(UiEvent::FxCycleDriveOversample);
+                    }
+                })
                 .tooltip(|cx| {
                     Label::new(
                         cx,
-                        "Oversampling: less aliasing, more CPU · click to change",
+                        UiData::params.map(|p| {
+                            if chain_sets_oversampling(p) {
+                                "Oversampling set for the whole chain (chain bar)"
+                            } else {
+                                "Oversampling: less aliasing, more CPU · click to change"
+                            }
+                        }),
                     );
                 });
             }
@@ -448,7 +489,23 @@ fn card(cx: &mut Context, params: Arc<KickSurgeonParams>, place: usize, m: Modul
                 Module::Clipper => {
                     knob(cx, "Ceiling", |p| &p.fx.clip_ceiling, color);
                     knob(cx, "Knee", |p| &p.fx.clip_knee, color);
-                    knob(cx, "Oversample", |p| &p.fx.clip_oversample, color);
+                    knob(cx, "Oversample", |p| &p.fx.clip_oversample, color)
+                        .toggle_class("overridden", UiData::params.map(chain_sets_oversampling))
+                        .tooltip(|cx| {
+                            Label::new(
+                                cx,
+                                UiData::params.map(|p| {
+                                    if chain_sets_oversampling(p) {
+                                        format!(
+                                            "Set for the whole chain: {}x (chain bar)",
+                                            p.fx.clip_factor()
+                                        )
+                                    } else {
+                                        "Oversampling: less aliasing, more CPU".to_string()
+                                    }
+                                }),
+                            );
+                        });
                     knob(cx, "Gain", |p| &p.fx.clip_gain, color);
                 }
                 Module::Limiter => {

@@ -16,6 +16,7 @@ use crate::history::Snapshot;
 use crate::library::{self, Item};
 use crate::params::LayerSwitches;
 use crate::presets::{self, Preset};
+use crate::tuning::{self, note_name};
 use crate::widgets::theme::{self, Rgb};
 use crate::widgets::waveform::{self, DisplayMode};
 use crate::widgets::{BpmField, Fader, Knob, Logo, Meter, Waveform};
@@ -112,6 +113,7 @@ impl Tab {
     }
 }
 
+mod clone_ui;
 mod export_ui;
 mod fx_tab;
 mod kick_tab;
@@ -139,6 +141,10 @@ struct UiData {
     fx_adding: bool,
     /// FX tab: mark where the output passes 0 dBFS.
     clip_preview: bool,
+    /// Synth tab: a clone is being picked or fitted.
+    cloning: bool,
+    /// Synth tab: the clone also puts the reference's attack in a sample slot.
+    clone_attack: bool,
     /// FX tab: the module being dragged to a new place.
     fx_drag: Option<kick_core::Module>,
 
@@ -223,6 +229,7 @@ enum UiEvent {
     FxToggleAdding,
     FxToggleClipPreview,
     FxCycleDriveOversample,
+    FxCycleQuality,
     /// The mouse went down on a module's chip or card title: it may be dragged.
     FxDragStart(kick_core::Module),
     /// The mouse came up over this place while dragging.
@@ -275,6 +282,11 @@ enum UiEvent {
     ChaosNext,
     /// CHAOS dice: only what CHAOS controls.
     ChaosRoll,
+    /// Pick a kick to clone.
+    CloneStart,
+    CloneToggleAttack,
+    /// The clone is done (`None`: the dialog was cancelled).
+    Cloned(Option<Result<clone_ui::CloneResult, String>>),
 }
 
 impl UiData {
@@ -348,6 +360,7 @@ impl Model for UiData {
                     | UiEvent::FxAdd(_)
                     | UiEvent::FxDrop(_)
                     | UiEvent::FxCycleDriveOversample
+                    | UiEvent::Cloned(Some(Ok(_)))
             ) {
                 self.record();
             }
@@ -390,6 +403,10 @@ impl Model for UiData {
             UiEvent::FxToggleAdding => self.fx_adding = !self.fx_adding,
             UiEvent::FxToggleClipPreview => self.clip_preview = !self.clip_preview,
             UiEvent::FxCycleDriveOversample => fx_tab::cycle_drive_oversample(cx, self),
+            UiEvent::FxCycleQuality => fx_tab::cycle_quality(cx, self),
+            UiEvent::CloneStart => clone_ui::start(cx, self),
+            UiEvent::CloneToggleAttack => self.clone_attack = !self.clone_attack,
+            UiEvent::Cloned(result) => clone_ui::done(cx, self, result),
             UiEvent::FxDragStart(m) => self.fx_drag = Some(*m),
             UiEvent::FxDrop(place) => fx_tab::drop_module(cx, self, *place),
             UiEvent::FxDragEnd => self.fx_drag = None,
@@ -540,6 +557,8 @@ pub(crate) fn create(
             message: String::new(),
             fx_adding: false,
             clip_preview: false,
+            cloning: false,
+            clone_attack: false,
             fx_drag: None,
 
             gui,
@@ -808,6 +827,8 @@ fn display(cx: &mut Context, params: Arc<KickSurgeonParams>) {
                     .cursor(CursorIcon::Hand)
                     .on_press(move |cx| cx.emit(UiEvent::SetDisplay(mode)));
             }
+            Element::new(cx).width(Pixels(8.0));
+            clone_ui::controls(cx);
             Element::new(cx).width(Stretch(1.0));
             Binding::new(cx, UiData::display, |cx, mode| {
                 let legends: &[(Rgb, &str)] = match mode.get(cx) {
@@ -844,10 +865,10 @@ fn display(cx: &mut Context, params: Arc<KickSurgeonParams>) {
             Label::new(
                 cx,
                 UiData::params.map(|p| {
-                    let (note, cents) = note_name(p.end_hz.value());
+                    let (note, cents) = note_name(p.tuned_end_hz());
                     format!(
                         "{note}{cents} · {:.1} Hz · {:.0} ms",
-                        p.end_hz.value(),
+                        p.tuned_end_hz(),
                         waveform::window_seconds(p.decay_ms.value()) * 1000.0
                     )
                 }),
@@ -1140,7 +1161,7 @@ where
 }
 
 /// A chip that toggles a boolean parameter, inside a segmented row.
-fn toggle_chip<F>(cx: &mut Context, text: &str, param: F)
+fn toggle_chip<'a, F>(cx: &'a mut Context, text: &str, param: F) -> Handle<'a, Label>
 where
     F: Fn(&Arc<KickSurgeonParams>) -> &BoolParam + Copy + Send + Sync + 'static,
 {
@@ -1149,7 +1170,7 @@ where
         .class("toggle")
         .toggle_class("on", on_lens(param))
         .cursor(CursorIcon::Hand)
-        .on_press(move |cx| flip(cx, param));
+        .on_press(move |cx| flip(cx, param))
 }
 
 /// A synth layer panel: header with power switch, then its controls (dimmed when off).
@@ -1214,6 +1235,7 @@ fn body_panel(cx: &mut Context) {
             })
             .class("segmented")
             .class("bare");
+            tune_row(cx);
             knob_row(cx, |cx| {
                 knob(cx, "Start", |p| &p.start_hz, c);
                 knob(cx, "End", |p| &p.end_hz, c);
@@ -1226,6 +1248,80 @@ fn body_panel(cx: &mut Context) {
             });
         },
     );
+}
+
+/// The kick's note (the body's end pitch): one semitone down or up with the arrows (Shift: one
+/// cent), and Snap to keep it on the nearest semitone.
+fn tune_row(cx: &mut Context) {
+    HStack::new(cx, |cx| {
+        Label::new(cx, "Note").class("tune-label");
+        for (text, dir) in [("◀", -1.0f32), ("▶", 1.0)] {
+            if dir > 0.0 {
+                Label::new(
+                    cx,
+                    UiData::params.map(|p| {
+                        let (note, cents) = note_name(p.tuned_end_hz());
+                        format!("{note}{cents}")
+                    }),
+                )
+                .class("tune-note")
+                .tooltip(|cx| {
+                    Label::new(
+                        cx,
+                        "The kick's note (End pitch). Type a note on the End knob in the host: F1, A#0 +20",
+                    );
+                });
+            }
+            Label::new(cx, text)
+                .class("seg")
+                .class("toggle")
+                .class("tune-step")
+                .cursor(CursorIcon::Hand)
+                .on_press(move |cx| {
+                    let fine = cx.modifiers().contains(Modifiers::SHIFT);
+                    tune_step(cx, dir, fine);
+                })
+                .tooltip(move |cx| {
+                    Label::new(
+                        cx,
+                        if dir < 0.0 {
+                            "One semitone down · Shift: one cent"
+                        } else {
+                            "One semitone up · Shift: one cent"
+                        },
+                    );
+                });
+        }
+        toggle_chip(cx, "Snap", |p| &p.tune_snap).tooltip(|cx| {
+            Label::new(cx, "Keep the kick on the nearest semitone");
+        });
+    })
+    .class("segmented")
+    .class("bare")
+    .class("tune-row");
+}
+
+/// Moves the body's end pitch: to the next semitone in `dir` (landing on the note), or by one
+/// cent when `fine`.
+fn tune_step(cx: &mut EventContext, dir: f32, fine: bool) {
+    let params = UiData::params.get(cx);
+    let p = &params.end_hz;
+    let midi = tuning::midi_of(params.tuned_end_hz());
+    let target = if fine {
+        midi + dir * 0.01
+    } else {
+        let nearest = midi.round();
+        // Off the note: the first step lands on the note in that direction.
+        if (midi - nearest).abs() > 0.005 && (nearest - midi).signum() == dir {
+            nearest
+        } else {
+            nearest + dir
+        }
+    };
+    let hz = tuning::hz_of(target).clamp(20.0, 200.0);
+    cx.emit(ParamEvent::BeginSetParameter(p).upcast());
+    cx.emit(ParamEvent::SetParameter(p, hz).upcast());
+    cx.emit(ParamEvent::EndSetParameter(p).upcast());
 }
 
 fn rumble_panel(cx: &mut Context) {
@@ -1277,7 +1373,7 @@ fn to_kick_panel(cx: &mut Context) {
 // ---------------------------------------------------------------- helpers
 
 /// A knob with its name and current value underneath.
-fn knob<P, F>(cx: &mut Context, name: &str, param: F, color: Rgb)
+fn knob<'a, P, F>(cx: &'a mut Context, name: &str, param: F, color: Rgb) -> Handle<'a, VStack>
 where
     P: Param + 'static,
     F: Fn(&Arc<KickSurgeonParams>) -> &P + Copy + 'static,
@@ -1299,34 +1395,12 @@ where
     .height(Auto)
     .row_between(Pixels(2.0))
     .child_left(Stretch(1.0))
-    .child_right(Stretch(1.0));
-}
-
-/// Note name and cents offset for a frequency, e.g. ("F1", " +3¢").
-fn note_name(hz: f32) -> (String, String) {
-    const NAMES: [&str; 12] = [
-        "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B",
-    ];
-    let midi = 69.0 + 12.0 * (hz / 440.0).log2();
-    let nearest = midi.round();
-    let cents = ((midi - nearest) * 100.0).round() as i32;
-    let n = nearest as i32;
-    let name = format!(
-        "{}{}",
-        NAMES[n.rem_euclid(12) as usize],
-        n.div_euclid(12) - 1
-    );
-    let cents = if cents == 0 {
-        String::new()
-    } else {
-        format!(" {cents:+}¢")
-    };
-    (name, cents)
+    .child_right(Stretch(1.0))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{note_name, Tab};
+    use super::Tab;
     use crate::KickSurgeonParams;
 
     #[test]
@@ -1340,13 +1414,5 @@ mod tests {
             fx.ends_with(" on") || fx == "nothing on" || fx == "bypassed",
             "{fx}"
         );
-    }
-
-    #[test]
-    fn note_names() {
-        assert_eq!(note_name(440.0).0, "A4");
-        assert_eq!(note_name(43.65).0, "F1");
-        assert_eq!(note_name(43.65).1, "");
-        assert_eq!(note_name(32.70).0, "C1");
     }
 }

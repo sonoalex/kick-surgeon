@@ -28,6 +28,7 @@ mod params;
 mod presets;
 mod render_thread;
 mod samples;
+mod tuning;
 mod widgets;
 
 pub use params::KickSurgeonParams;

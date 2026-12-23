@@ -84,6 +84,7 @@ By contributing you agree that your work is licensed under the project's
    git push origin main v0.9.0-beta.2
    ```
 
-CI checks that the tag matches `Cargo.toml`, builds the universal macOS zip and publishes the
-GitHub Release with it. A version with a `-` (beta, rc) is marked as a pre-release.
-`./scripts/release-mac.sh` builds the same zip locally.
+CI checks that the tag matches `Cargo.toml`, builds the universal macOS zip and the Windows
+installer and zip, and publishes the GitHub Release with them. A version with a `-` (beta,
+rc) is marked as a pre-release. `./scripts/release-mac.sh` builds the macOS zip locally;
+`scripts/release-windows.sh` builds the Windows files (Git Bash, with Inno Setup 6).
